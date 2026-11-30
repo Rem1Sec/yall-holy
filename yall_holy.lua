@@ -1,6 +1,6 @@
 -- loading screen while a script starts: dark + blurred, the YH logo drawn stroke by stroke, the name, a progress bar;
 -- when everything is built: a light flash, the screen clears and the menu opens
-;(function()
+(function()
 	local genv = (getgenv and getgenv()) or _G
 	if genv.__yhSplash and genv.__yhSplash.alive then return end
 	local TS = game:GetService("TweenService")
