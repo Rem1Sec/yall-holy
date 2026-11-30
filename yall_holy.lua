@@ -1,3 +1,174 @@
+-- loading screen while a script starts: dark + blurred, the YH logo drawn stroke by stroke, the name, a progress bar;
+-- when everything is built: a light flash, the screen clears and the menu opens
+;(function()
+	local genv = (getgenv and getgenv()) or _G
+	if genv.__yhSplash and genv.__yhSplash.alive then return end
+	local TS = game:GetService("TweenService")
+	local RS = game:GetService("RunService")
+	local Lighting = game:GetService("Lighting")
+	local sp = { target = 0.06, shown = 0, alive = true }
+	genv.__yhSplash = sp
+	local g = Instance.new("ScreenGui")
+	g.Name, g.IgnoreGuiInset, g.ResetOnSpawn, g.DisplayOrder = "YHSplash", true, false, 10000
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local bg = Instance.new("Frame")
+	bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency, bg.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(9, 9, 12), 1, 0
+	bg.Active = true
+	bg.Parent = g
+	local flash = Instance.new("Frame")
+	flash.Size, flash.BackgroundColor3, flash.BackgroundTransparency, flash.BorderSizePixel, flash.ZIndex = UDim2.fromScale(1, 1), Color3.fromRGB(200, 200, 208), 1, 0, 5
+	flash.Parent = g
+	local box = Instance.new("CanvasGroup")
+	box.BackgroundTransparency, box.AnchorPoint, box.Position, box.Size, box.ZIndex = 1, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(240, 130), 3
+	box.GroupTransparency = 1
+	box.Parent = g
+	-- the YH logo, drawn as an outline stroke by stroke (traced from the menu logo), filled in at the end
+	local SHAPES = {
+		{ 6, 47.2, 7.1, 47.9, 32.2, 47.4, 39.9, 39.8, 40.4, 23.1, 58.9, 4.8, 59.4, 2.6, 58.8, 2, 44.6, 2, 33.2, 13.5, 30.8, 15, 28.1, 15, 15.2, 2, 1.1, 2.5, 4.5, 7.8, 21.1, 25.4, 27.2, 25.9, 28.5, 27.1, 29, 36.8, 27.8, 38.5, 13.6, 39, 6.5, 45.6 },
+		{ 108.9, 2.6, 107.8, 2, 97.6, 2, 88, 11.1, 87, 16.1, 87.5, 20.2, 86.8, 21, 69.6, 21, 68.9, 20.2, 68.9, 3.1, 67.1, 2.5, 55, 13.1, 55, 37.2, 47, 47.2, 48.6, 47.9, 59.2, 47.4, 68.4, 38.8, 68.9, 32.1, 69.6, 31.4, 86.8, 31.4, 87.5, 32.6, 87.5, 46.8, 88.6, 47.9, 92.8, 47.4, 100.4, 39.2, 100.4, 13.1, 105.9, 7.2 },
+	}
+	local W, H, TH = 110, 50, 2
+	local icon = Instance.new("Frame")
+	icon.BackgroundTransparency, icon.AnchorPoint, icon.Position, icon.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 2), UDim2.fromOffset(W, H)
+	icon.Parent = box
+	local fillImg = Instance.new("ImageLabel")
+	fillImg.BackgroundTransparency, fillImg.Size, fillImg.ImageTransparency, fillImg.ScaleType = 1, UDim2.fromScale(1, 1), 1, Enum.ScaleType.Fit
+	fillImg.Parent = icon
+	local shapes = {}
+	for _, flat in ipairs(SHAPES) do
+		local pts = {}
+		for i = 1, #flat, 2 do pts[#pts + 1] = Vector2.new(flat[i], flat[i + 1]) end
+		pts[#pts + 1] = pts[1]
+		local segs, total = {}, 0
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local len = (b - a).Magnitude
+			if len > 0.01 then
+				local f = Instance.new("Frame")
+				f.AnchorPoint, f.BackgroundColor3, f.BorderSizePixel = Vector2.new(0.5, 0.5), Color3.new(1, 1, 1), 0
+				f.Rotation = math.deg(math.atan2(b.Y - a.Y, b.X - a.X))
+				f.Visible = false
+				f.Parent = icon
+				segs[#segs + 1] = { a = a, b = b, len = len, from = total, f = f }
+				total = total + len
+			end
+		end
+		shapes[#shapes + 1] = { segs = segs, total = total }
+	end
+	local function drawLine(k)
+		for _, sh in ipairs(shapes) do
+			local d = sh.total * k
+			for _, s in ipairs(sh.segs) do
+				local vis = math.clamp(d - s.from, 0, s.len)
+				if vis <= 0 then s.f.Visible = false else
+					local dir = (s.b - s.a) / s.len
+					local mid = s.a + dir * (vis / 2)
+					s.f.Visible = true
+					-- a little longer than the piece, so the corners have no gaps
+					s.f.Size = UDim2.fromOffset(vis + TH, TH)
+					s.f.Position = UDim2.fromOffset(mid.X, mid.Y)
+				end
+			end
+		end
+	end
+	local function outline(tr)
+		for _, sh in ipairs(shapes) do for _, s in ipairs(sh.segs) do TS:Create(s.f, TweenInfo.new(0.3), { BackgroundTransparency = tr }):Play() end end
+	end
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency, title.AnchorPoint, title.Position, title.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 62), UDim2.new(1, 0, 0, 24)
+	title.Font, title.TextSize, title.TextColor3, title.Text = Enum.Font.GothamBold, 20, Color3.new(1, 1, 1), "yall holy"
+	title.Parent = box
+	local sub = Instance.new("TextLabel")
+	sub.BackgroundTransparency, sub.AnchorPoint, sub.Position, sub.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 86), UDim2.new(1, 0, 0, 14)
+	sub.Font, sub.TextSize, sub.TextColor3, sub.Text = Enum.Font.GothamMedium, 11, Color3.fromRGB(140, 140, 150), "loading..."
+	sub.Parent = box
+	local track = Instance.new("Frame")
+	track.AnchorPoint, track.Position, track.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 110), UDim2.fromOffset(170, 3)
+	track.BackgroundColor3, track.BackgroundTransparency, track.BorderSizePixel = Color3.new(1, 1, 1), 0.85, 0
+	local tc = Instance.new("UICorner") tc.CornerRadius = UDim.new(1, 0) tc.Parent = track
+	track.Parent = box
+	local fill = Instance.new("Frame")
+	fill.Size, fill.BackgroundColor3, fill.BorderSizePixel = UDim2.fromScale(0, 1), Color3.new(1, 1, 1), 0
+	local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(1, 0) fc.Parent = fill
+	fill.Parent = track
+	local blur = Instance.new("BlurEffect")
+	blur.Name, blur.Size = "YHSplashBlur", 0
+	blur.Parent = Lighting
+	g.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+	TS:Create(bg, TweenInfo.new(0.3), { BackgroundTransparency = 0.04 }):Play()
+	TS:Create(box, TweenInfo.new(0.35), { GroupTransparency = 0 }):Play()
+	TS:Create(blur, TweenInfo.new(0.4), { Size = 24 }):Play()
+	local t0 = os.clock()
+	local conn
+	conn = RS.RenderStepped:Connect(function(dt)
+		-- creeps on by itself while the hub builds, jumps on at the checkpoints
+		if sp.target < 0.9 then sp.target = math.min(0.9, sp.target + dt * 0.05) end
+		sp.shown = sp.shown + (sp.target - sp.shown) * math.min(dt * 6, 1)
+		if sp.target >= 1 and sp.shown > 0.995 then sp.shown = 1 end
+		fill.Size = UDim2.fromScale(sp.shown, 1)
+		drawLine(sp.shown)
+	end)
+	function sp.kill()
+		sp.alive = false
+		pcall(function() conn:Disconnect() end)
+		pcall(function() g:Destroy() end)
+		pcall(function() blur:Destroy() end)
+		if genv.__yhSplash == sp then genv.__yhSplash = nil end
+	end
+	function sp.set(k, text)
+		if not sp.alive then return end
+		sp.target = math.max(sp.target, k)
+		if text then sub.Text = text end
+	end
+	-- the end: full bar and line, "Ready", a light flash, the screen clears; then the menu opens
+	function sp.done(win, lib)
+		if not sp.alive or sp.finishing then return end
+		sp.finishing = true
+		sp.target = 1
+		sub.Text = "Ready"
+		task.spawn(function()
+			local w = os.clock()
+			while sp.alive and sp.shown < 1 and os.clock() - w < 3 do task.wait() end
+			-- the outline fills in white (the menu's logo picture over it)
+			local img = ""
+			pcall(function() img = win.logo.Image end)
+			if img ~= "" then
+				fillImg.Image = img
+				TS:Create(fillImg, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { ImageTransparency = 0 }):Play()
+				outline(0.6)
+			end
+			-- seen for at least a moment, even when everything loaded at once
+			local left = 1.3 - (os.clock() - t0)
+			task.wait(math.max(left, 0) + 0.45)
+			if not sp.alive then return end
+			-- the menu waits behind the screen and opens when it clears
+			local reopen = false
+			pcall(function()
+				if win and win.open then
+					local ch = lib.chime
+					lib.chime = function() end
+					win:toggle(false)
+					lib.chime = ch
+					reopen = true
+				end
+			end)
+			local q = TweenInfo.new(0.14, Enum.EasingStyle.Quad)
+			TS:Create(flash, q, { BackgroundTransparency = 0.45 }):Play()
+			task.wait(0.14)
+			local out = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			TS:Create(flash, out, { BackgroundTransparency = 1 }):Play()
+			TS:Create(bg, out, { BackgroundTransparency = 1 }):Play()
+			TS:Create(box, TweenInfo.new(0.35), { GroupTransparency = 1 }):Play()
+			TS:Create(blur, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Size = 0 }):Play()
+			task.wait(0.4)
+			pcall(function() if reopen and lib.alive ~= false then win:render() end end)
+			task.wait(0.3)
+			sp.kill()
+		end)
+	end
+	-- never stuck: gone after 45 s whatever happens
+	task.delay(45, function() if sp.alive and not sp.finishing then sp.done() end end)
+end)()
 local ok, lib = pcall(function()
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -4225,6 +4396,11 @@ function lib:window(cfg)
 		win:render()
 		lib:setwatermark(lib.watermark)
 		lib._hkrefresh()
+		-- the loading screen goes once the window is up (a script that builds more after this sets lib._holdSplash
+		-- and calls getgenv().__yhSplash.done(win, lib) itself)
+		local genv = (getgenv and getgenv()) or _G
+		local sp = genv.__yhSplash
+		if sp and not lib._holdSplash then pcall(sp.done, win, lib) end
 	end)
 	return win
 end
