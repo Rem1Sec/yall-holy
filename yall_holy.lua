@@ -262,7 +262,8 @@ do
 	local vp = cam and cam.ViewportSize
 	local touch = UIS.TouchEnabled
 	local wide = vp ~= nil and vp.X >= 1000
-	IS_PHONE = not (not touch and wide)
+	-- a small Roblox window on a PC is still a PC: phone layout only on touch devices without a keyboard
+	IS_PHONE = touch and not UIS.KeyboardEnabled
 end
 local lib = {
 	ver = "1",
@@ -1019,7 +1020,7 @@ local function container_new(parent, ctx)
 			if lib._hkrefresh then lib._hkrefresh() end
 		end
 		lib.keybinds[#lib.keybinds + 1] = hud
-		el._hud = hud
+		el._hud = hud; hud._el = el
 		local pop = popup_frame(212)
 		pad(pop, 14, 14, 14, 14); vlist(pop, 10)
 		lbl(pop, { Text = tostring(name or "bind"), LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 18), TextSize = 13, ZIndex = 301 })
@@ -1870,29 +1871,45 @@ do
 	img(inner, { Image = icon("keyboard"), LayoutOrder = 1, ZIndex = 4, Size = UDim2.fromOffset(17, 17) })
 	lbl(inner, { Text = "hotkeys", LayoutOrder = 2, Font = Enum.Font.GothamMedium, TextSize = 14, ZIndex = 4, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), TextTruncate = Enum.TextTruncate.None })
 end
+-- hotkeys list: one row per bind, made of three pills (switch, name, key)
 local hkrows = {}
 local hkListening = nil
-function lib._hkpaint()
+local HK_IN = TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+local HK_OUT = TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+local HK_SLIDE = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+local HK_SHORT = {
+	LeftControl = "LCtrl", RightControl = "RCtrl", LeftShift = "LShift", RightShift = "RShift",
+	LeftAlt = "LAlt", RightAlt = "RAlt", Zero = "0", One = "1", Two = "2", Three = "3", Four = "4",
+	Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9", Backquote = "`", Return = "Enter",
+	MouseButton1 = "M1", MouseButton2 = "M2", MouseButton3 = "M3",
+}
+local function hkkey(k) return k and (HK_SHORT[k.Name] or k.Name) or "..." end
+local hklayout = hkroot:FindFirstChildOfClass("UIListLayout")
+if hklayout then hklayout.Padding = UDim.new(0, 1) end
+local function hkstate(el)
+	if el.active then return el.active() == true end
+	return el.down == true
+end
+function lib._hkpaint(instant)
 	for el, r in pairs(hkrows) do
-		local on = el.down
-		if el.active then on = el.active() end
-		tw(r.name, { TextColor3 = on and THEME.accent or THEME.dim, TextTransparency = on and 0 or 0.15 }, FAST)
-		tw(r.chip, { TextColor3 = on and THEME.accent or THEME.dim }, FAST)
-		tw(r.stroke, { Color = THEME.line, Transparency = 0.45 }, FAST)
+		if not r.leaving then
+			local on, held = hkstate(el), el.down == true
+			local info = instant and NOW or HK_SLIDE
+			tw(r.knob, { Position = on and UDim2.new(1, -3, 0.5, 0) or UDim2.new(0, 3, 0.5, 0), AnchorPoint = on and Vector2.new(1, 0.5) or Vector2.new(0, 0.5),
+				BackgroundColor3 = on and THEME.bg or THEME.dim }, info)
+			tw(r.track, { BackgroundColor3 = on and THEME.accent or THEME.head, BackgroundTransparency = on and 0 or 0.1 }, info)
+			tw(r.trackStroke, { Transparency = on and 1 or 0.35 }, info)
+			tw(r.name, { TextColor3 = on and THEME.text or THEME.dim }, info)
+			tw(r.key, { TextColor3 = (held or hkListening == el) and THEME.accent or THEME.dim }, FAST)
+			tw(r.keyScale, { Scale = held and 0.9 or 1 }, held and FAST or HK_SLIDE)
+		end
 	end
 end
-local function hkchip(el, inner, order)
-	local b = mk("TextLabel", {
-		LayoutOrder = order, Text = "[" .. el.value.Name .. "]", Font = Enum.Font.GothamMedium, TextSize = 12,
-		TextColor3 = THEME.dim, ZIndex = 4, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20),
-		TextTruncate = Enum.TextTruncate.None, BackgroundTransparency = 1,
-	}, inner)
-	return b
-end
-local function hklisten(el, chip)
+local function hklisten(el, r)
 	if hkListening then return end
 	hkListening = el
-	chip.Text = "[press a key]"
+	r.key.Text = "..."
+	lib._hkpaint()
 	setlistener(function(k, cancel)
 		hkListening = nil
 		if not cancel then
@@ -1905,34 +1922,128 @@ local function hklisten(el, chip)
 		if lib._hkrefresh then lib._hkrefresh() end
 	end)
 end
+-- the switch on the left flips the feature; binds that only fire once get pressed instead
+local function hkflip(el)
+	local target = el._el
+	if target and type(target.get) == "function" and type(target.set) == "function" then
+		target:set(not target:get())
+	elseif el.mode ~= "hold" and el.callback then
+		safe(el.callback, el.value)
+	end
+	task.defer(function() if lib._hkpaint then lib._hkpaint() end end)
+end
+local function hkpill(parent, order, p)
+	local f = glass(parent, { LayoutOrder = order, Size = UDim2.fromOffset(0, 30) })
+	for k, v in pairs(p or {}) do f[k] = v end
+	return f
+end
+local function hkmake(el)
+	local row = mk("CanvasGroup", {
+		BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, GroupTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 0),
+	}, hkroot)
+	pad(row, 0, 3, 3, 3)
+	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	-- switch
+	local sw = hkpill(row, 1, { Size = UDim2.fromOffset(44, 30) })
+	local track = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(28, 16), ZIndex = 4, BorderSizePixel = 0, BackgroundColor3 = THEME.head }, sw)
+	corner(track, "full")
+	local trackStroke = stroke(track, "line", 0.35)
+	local knob = mk("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(10, 10), ZIndex = 5, BorderSizePixel = 0, BackgroundColor3 = THEME.dim }, track)
+	corner(knob, "full")
+	-- name
+	-- widths are measured from the text: auto sizing here feeds back into the glass layers and runs away
+	local np = hkpill(row, 2)
+	local name = lbl(np, { Text = el.name, Font = Enum.Font.GothamMedium, TextSize = 13, ZIndex = 4, TextColor3 = THEME.dim,
+		TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.None })
+	-- key
+	local kp = hkpill(row, 3)
+	local key = lbl(kp, { Text = hkkey(el.value), Font = Enum.Font.GothamBold, TextSize = 12, ZIndex = 4, TextColor3 = THEME.dim,
+		TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.None })
+	local function fit()
+		np.Size = UDim2.fromOffset(math.ceil(tsize(name.Text, 13, Enum.Font.GothamMedium).X) + 26, 30)
+		kp.Size = UDim2.fromOffset(math.max(30, math.ceil(tsize(key.Text, 12, Enum.Font.GothamBold).X) + 18), 30)
+	end
+	fit()
+	name:GetPropertyChangedSignal("Text"):Connect(fit)
+	key:GetPropertyChangedSignal("Text"):Connect(fit)
+	local keyScale = mk("UIScale", { Scale = 1 }, key)
+	local function hit(parent, onclick)
+		local b = mk("TextButton", { Text = "", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 6 }, parent)
+		fastdrag(b, hkroot, onclick)
+		return b
+	end
+	local r = { row = row, track = track, trackStroke = trackStroke, knob = knob, name = name, key = key, keyScale = keyScale }
+	hit(sw, function() hkflip(el) end)
+	hit(np)
+	hit(kp, function() hklisten(el, r) end)
+	tw(row, { Size = UDim2.fromOffset(0, 36), GroupTransparency = 0 }, HK_IN)
+	return r
+end
+local function hkdrop(el)
+	local r = hkrows[el]
+	if not r or r.leaving then return end
+	r.leaving = true
+	hkrows[el] = nil
+	local t = tw(r.row, { Size = UDim2.fromOffset(0, 0), GroupTransparency = 1 }, HK_OUT)
+	t.Completed:Connect(function() r.row:Destroy() end)
+end
+local hkshown = false
 function lib._hkrefresh()
-	for el, r in pairs(hkrows) do r.frame:Destroy(); hkrows[el] = nil end
-	local count = 0
+	local want, count = {}, 0
 	for _, el in ipairs(lib.keybinds) do
 		if el.value then
 			count = count + 1
-			local f = glass(hkroot, { LayoutOrder = count, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X })
-			fastdrag(f, hkroot)
-			local inner = pill_inner(f, true)
-			pad(inner, 13, 13, 0, 0)
-			mk("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, inner)
-			local n = lbl(inner, { Text = el.name, LayoutOrder = 1, Font = Enum.Font.GothamMedium, TextSize = 13, ZIndex = 4, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), TextTruncate = Enum.TextTruncate.None })
-			local chip = hkchip(el, inner, 2)
-			local hit = mk("TextButton", {
-				Text = "", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 6,
-			}, f)
-			hit.MouseButton1Click:Connect(function() hklisten(el, chip) end)
-			fastdrag(hit, hkroot)
-			hkrows[el] = { frame = f, name = n, chip = chip, stroke = f:FindFirstChildOfClass("UIStroke") }
+			want[el] = count
 		end
 	end
+	for el in pairs(hkrows) do if not want[el] then hkdrop(el) end end
+	local fresh = {}
+	for el, order in pairs(want) do
+		local r = hkrows[el]
+		if not r then
+			r = hkmake(el)
+			hkrows[el] = r
+			fresh[el] = true
+		end
+		r.row.LayoutOrder = order
+		if r.name.Text ~= el.name then r.name.Text = el.name end
+		if hkListening ~= el then r.key.Text = hkkey(el.value) end
+	end
 	local show = lib.hotkeys and count > 0
-	hkroot.GroupTransparency = show and 0 or 1
-	hkroot.Visible = show
+	if show and not hkshown then
+		hkroot.Visible = true
+		tw(hkroot, { GroupTransparency = 0 }, HK_IN)
+	elseif not show and hkshown then
+		local t = tw(hkroot, { GroupTransparency = 1 }, HK_OUT)
+		t.Completed:Connect(function() if not hkshown then hkroot.Visible = false end end)
+	end
+	hkshown = show
+	for el in pairs(fresh) do
+		local r = hkrows[el]
+		local on = hkstate(el)
+		r.knob.AnchorPoint = on and Vector2.new(1, 0.5) or Vector2.new(0, 0.5)
+		r.knob.Position = on and UDim2.new(1, -3, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
+	end
 	lib._hkpaint()
 end
 function lib:sethotkeys(b) self.hotkeys = b and true or false; self._hkrefresh() end
-reapply[#reapply + 1] = function() lib._hkpaint() end
+reapply[#reapply + 1] = function() lib._hkpaint(true) end
+-- toggles changed from the menu move their switch too
+task.spawn(function()
+	local last = {}
+	while lib.alive ~= false and hkroot.Parent do
+		if hkshown then
+			local changed = false
+			for el in pairs(hkrows) do
+				local on = hkstate(el)
+				if last[el] ~= on then last[el] = on; changed = true end
+			end
+			if changed then lib._hkpaint() end
+		end
+		task.wait(0.1)
+	end
+end)
 
 do
 local function flashcontrol(frame)
