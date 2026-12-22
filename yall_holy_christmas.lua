@@ -417,7 +417,7 @@ local THEME = {
 	line = Color3.fromRGB(212, 235, 250),
 	panel = Color3.fromRGB(67, 97, 126),
 	side = Color3.fromRGB(62, 91, 119),
-	text = Color3.fromRGB(255, 255, 255),
+	text = Color3.fromRGB(253, 254, 255),
 }
 local WINTER = table.clone(THEME)
 local ICONS = {
@@ -483,6 +483,8 @@ local lib = {
 	themename = "Winter",
 	christmas = 1,
 	snow = true,
+	icy = true,
+	_themed = {},
 	gradient = true,
 	gradientangle = 45,
 	_themegrads = {},
@@ -689,7 +691,54 @@ function lib:recolor(key, color, silent)
 		self:markdirty()
 	end
 end
+function lib:_recolormany(colors)
+	local changed = false
+	for key, color in pairs(colors) do
+		if THEME[key] ~= nil and typeof(color) == "Color3" and THEME[key] ~= color then THEME[key] = color; changed = true end
+	end
+	if not changed then return end
+	local function paint(b)
+		local color = THEME[b[3]]
+		if b[1][b[2]] ~= color and (b[2] ~= "BackgroundColor3" or not b[1]:FindFirstChild("ThemeGradient")) then b[1][b[2]] = color end
+	end
+	-- pages that are not on the screen are painted during the next frames
+	local hidden, shown = {}, {}
+	for _, w in ipairs(self.wins) do
+		if w.pages then hidden[#hidden + 1] = w.pages end
+		if w.cur and w.cur._pg then shown[#shown + 1] = w.cur._pg.frame end
+	end
+	local function later(o)
+		for _, page in ipairs(shown) do if o:IsDescendantOf(page) then return false end end
+		for _, page in ipairs(hidden) do if o:IsDescendantOf(page) then return true end end
+		return false
+	end
+	local kept, rest = {}, {}
+	for _, b in ipairs(bound) do
+		if b[1].Parent ~= nil then
+			kept[#kept + 1] = b
+			if later(b[1]) then rest[#rest + 1] = b else paint(b) end
+		end
+	end
+	table.clear(bound)
+	table.move(kept, 1, #kept, 1, bound)
+	YHX.paint = (YHX.paint or 0) + 1
+	local mine = YHX.paint
+	if #rest > 0 then
+		task.spawn(function()
+			local slice = os.clock()
+			for i, b in ipairs(rest) do
+				paint(b)
+				if i % 20 == 0 and os.clock() - slice > 0.004 then
+					task.wait()
+					if mine ~= YHX.paint or not self.alive then return end
+					slice = os.clock()
+				end
+			end
+		end)
+	end
+end
 function lib:_refreshtheme()
+	if YHX.retheme then YHX.retheme() end
 	for i = #self._themegrads, 1, -1 do
 		local g = self._themegrads[i]
 		if not g.Parent then
@@ -698,7 +747,8 @@ function lib:_refreshtheme()
 			local key = g:GetAttribute("ThemeKey")
 			local color = THEME[key]
 			local finish = self.gradient and (key == "accent" and THEME.accent2 or color:Lerp(THEME.accent2, 0.035)) or color
-			g.Color = ColorSequence.new(color, finish)
+			local wanted = ColorSequence.new(color, finish)
+			if g.Color ~= wanted then g.Color = wanted end
 			g.Rotation = g:GetAttribute("FixedRotation") and g:GetAttribute("BaseRotation") or (self.gradient and self.gradientangle or 0)
 		end
 	end
@@ -718,7 +768,20 @@ function lib:_refreshtheme()
 			for key, control in pairs(e.colors) do control:set(THEME[key], true) end
 		end
 	end
-	for _, fn in ipairs(reapply) do pcall(fn) end
+	-- hundreds of switches and lists repaint themselves with an animation: a few of them per frame
+	YHX.redo = (YHX.redo or 0) + 1
+	local mine = YHX.redo
+	task.spawn(function()
+		local slice = os.clock()
+		for i, fn in ipairs(table.clone(reapply)) do
+			pcall(fn)
+			if i % 8 == 0 or os.clock() - slice > 0.003 then
+				task.wait()
+				if mine ~= YHX.redo or not lib.alive then return end
+				slice = os.clock()
+			end
+		end
+	end)
 end
 function lib:settheme(name)
 	local preset
@@ -737,7 +800,7 @@ function lib:settheme(name)
 	self.themename, self.gradient, self.gradientangle = preset.name, preset.accent2 ~= nil, 0
 	colors.dim, colors.text = Color3.fromRGB(122, 122, 134), Color3.fromRGB(240, 240, 245)
 	if preset.name == "Winter" then colors, self.gradientangle = table.clone(WINTER), 45 end
-	for key, color in pairs(colors) do self:recolor(key, color, true) end
+	self:_recolormany(colors)
 	self:_refreshtheme()
 	self:markdirty()
 	return true
@@ -2052,7 +2115,7 @@ end
 container = container_new
 local function deco(o)
 	YHX.decor[#YHX.decor + 1] = o
-	o.Visible = lib.snow
+	o.Visible = lib.snow and lib.icy
 	if #YHX.decor > 60 and #YHX.decor > (YHX.kept or 0) * 2 then
 		local left = {}
 		for _, d in ipairs(YHX.decor) do if d.Parent then left[#left + 1] = d end end
@@ -2063,8 +2126,92 @@ end
 -- snow, ice, frost and lights on or off
 function lib:setsnow(on)
 	self.snow = on ~= false
-	for _, o in ipairs(YHX.decor) do o.Visible = self.snow end
-	for _, fn in ipairs(YHX.changed or {}) do pcall(fn, self.snow) end
+	self:_dress()
+end
+-- fn(icy) runs every time the menu turns into ice or back
+function lib:ontheme(fn) self._themed[#self._themed + 1] = fn end
+function lib:_dress()
+	local shown = self.snow and self.icy
+	for _, o in ipairs(YHX.decor) do o.Visible = shown end
+	for _, fn in ipairs(YHX.changed or {}) do pcall(fn, shown) end
+end
+-- outlines and shades that differ between ice and the dark themes: pick(icy) sets them, now and after every change
+local function either(o, pick)
+	YHX.either = YHX.either or {}
+	YHX.either[#YHX.either + 1] = { o, pick }
+	pick(lib.icy)
+	if #YHX.either > 60 and #YHX.either > (YHX.eithers or 0) * 2 then
+		local left = {}
+		for _, e in ipairs(YHX.either) do if e[1].Parent then left[#left + 1] = e end end
+		YHX.either, YHX.eithers = left, #left
+	end
+	return o
+end
+-- many texts and icons take a colour of the theme once, when they are made or animated: they are found by the old colour
+local SEEN, OLD = table.clone(THEME), {}
+local function restain()
+	for _, key in ipairs({ "dim", "text", "line", "head", "panel", "side", "bg", "accent" }) do
+		if SEEN[key] ~= THEME[key] and SEEN[key] ~= Color3.new(1, 1, 1) then
+			for i = #OLD, 1, -1 do if OLD[i][1] == SEEN[key] then table.remove(OLD, i) end end
+			OLD[#OLD + 1] = { SEEN[key], key }
+		end
+	end
+	SEEN = table.clone(THEME)
+	while #OLD > 40 do table.remove(OLD, 1) end
+	-- a colour that belongs to the theme of now is not an old one
+	local swap = {}
+	for _, e in ipairs(OLD) do
+		local used = false
+		for _, color in pairs(THEME) do if color == e[1] then used = true end end
+		if not used then swap[#swap + 1] = e end
+	end
+	if #swap == 0 then return end
+	local function stain(o, prop)
+		local now = o[prop]
+		for _, e in ipairs(swap) do if now == e[1] then o[prop] = THEME[e[2]] return end end
+	end
+	local function visit(o)
+		if o:IsA("GuiObject") then
+			stain(o, "BackgroundColor3")
+			if o:IsA("TextLabel") or o:IsA("TextButton") then stain(o, "TextColor3")
+			elseif o:IsA("TextBox") then stain(o, "TextColor3"); stain(o, "PlaceholderColor3")
+			elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then stain(o, "ImageColor3") end
+		elseif o:IsA("UIStroke") then stain(o, "Color") end
+	end
+	-- the open page at once, everything else a little in every frame
+	YHX.walk = (YHX.walk or 0) + 1
+	local mine = YHX.walk
+	for _, w in ipairs(lib.wins) do
+		if w.cur and w.cur._pg and w.open then for _, o in ipairs(w.cur._pg.frame:GetDescendants()) do visit(o) end end
+	end
+	task.spawn(function()
+		local slice = os.clock()
+		for i, o in ipairs(gui:GetDescendants()) do
+			visit(o)
+			if i % 20 == 0 and os.clock() - slice > 0.004 then
+				task.wait()
+				if mine ~= YHX.walk or not lib.alive then return end
+				slice = os.clock()
+			end
+		end
+	end)
+end
+function YHX.retheme()
+	local p = THEME.panel
+	local icy = p.R * 0.3 + p.G * 0.59 + p.B * 0.11 > 0.17
+	local turned = icy ~= lib.icy
+	lib.icy = icy
+	if turned then
+		for _, e in ipairs(YHX.either or {}) do pcall(e[2], icy) end
+		lib:_dress()
+	end
+	-- dragging a colour changes the theme many times a second: the search for old colours waits until it stops
+	YHX.wait = (YHX.wait or 0) + 1
+	local mine = YHX.wait
+	task.delay(turned and 0.3 or 0.45, function() if mine == YHX.wait and lib.alive then restain() end end)
+	if turned or YHX.named ~= lib.themename then restain() end
+	YHX.named = lib.themename
+	if turned then for _, fn in ipairs(lib._themed) do task.spawn(safe, fn, icy) end end
 end
 -- a glaze over the panel, a snow cap on its upper edge, a few flakes inside
 local function icy(f, r, flakes, z)
@@ -2078,14 +2225,19 @@ local function icy(f, r, flakes, z)
 end
 local function glass(parent, p)
 	local f = mk("Frame", {
-		BackgroundTransparency = 0.1, ZIndex = 2, BorderSizePixel = 0, Active = true,
+		BackgroundTransparency = 0.13, ZIndex = 2, BorderSizePixel = 0, Active = true,
 		bind = { BackgroundColor3 = "panel" },
 	}, nil)
 	local flakes = p and p.Flakes
 	for k, v in pairs(p or {}) do if k ~= "Flakes" then f[k] = v end end
 	f.Parent = parent
 	corner(f, 8); shadow(f, 2, 0.6, 10, -2)
-	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(128, 172, 206)) }, stroke(f, "glow", 0.12))
+	local plain = stroke(f, "line", 0.45)
+	either(plain, function(icy) plain.Enabled = not icy end)
+	local rim = stroke(f, "glow", 0.12)
+	rim.Name = "Rim"
+	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(128, 172, 206)) }, rim)
+	either(rim, function(icy) rim.Enabled = icy end)
 	local gl = mk("Frame", { BackgroundTransparency = 0.82, ZIndex = 2, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), bind = { BackgroundColor3 = "glow" } }, f)
 	corner(gl, 8); grad(gl, 90, { { 0, 0.5 }, { 0.6, 0.82 }, { 1, 0.9 } })
 	local hl = mk("Frame", {
@@ -3375,7 +3527,8 @@ local function newcard(pg, cfg)
 	}, wrap)
 	corner(card, 7)
 	card:SetAttribute("yhSection", true)
-	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 216, 234)) }, card)
+	local shade = mk("UIGradient", { Rotation = 90 }, card)
+	either(shade, function(icy) shade.Color = ColorSequence.new(Color3.new(1, 1, 1), icy and Color3.fromRGB(196, 216, 234) or Color3.fromRGB(178, 178, 190)) end)
 	shadow(card, 2, 0.45, 12, -1, -1)
 	vlist(card, 0)
 	local hh = cfg.headh or 32
@@ -3422,7 +3575,8 @@ local function newcard(pg, cfg)
 		if cfg.loose then pad(content, 10, 10, 9, 10); vlist(content, 8) else pad(content, 8, 8, 8, 8); vlist(content, cfg.gap or 6) end
 	end
 	if cfg.title and not cfg.noheader then deco(YHX.strip(wrap, "cap_s", 120, 13, { Position = UDim2.fromOffset(4, -2), Size = UDim2.new(1, -8, 0, 13), ZIndex = 9 })) end
-	stroke(card, "line", 0.7)
+	local rim = stroke(card, "line", 0.7)
+	either(rim, function(icy) rim.Enabled = icy end)
 	place(pg, cfg.side, wrap)
 	return wrap, content
 end
@@ -3599,12 +3753,12 @@ local function maketab(win, cfg, parent)
 	corner(hl, 6); grad(hl, 0, { { 0, 0 }, { 0.7, 0.25 }, { 1, 0.55 } })
 	local bar = mk("Frame", { AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Position = UDim2.new(0, 1, 0.5, 0), ZIndex = 8, BorderSizePixel = 0, Size = UDim2.new(0, 3, 0, 0), bind = { BackgroundColor3 = "accent" } }, btn)
 	corner(bar, "full")
-	local ico = img(btn, { ImageColor3 = THEME.dim, ImageTransparency = 0.12, AnchorPoint = Vector2.new(0, 0.5), Image = ic, Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 8, Size = UDim2.fromOffset(sub and 16 or 20, sub and 16 or 20) })
+	local ico = img(btn, { ImageColor3 = THEME.dim, ImageTransparency = lib.icy and 0.12 or 0.35, AnchorPoint = Vector2.new(0, 0.5), Image = ic, Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 8, Size = UDim2.fromOffset(sub and 16 or 20, sub and 16 or 20) })
 	local nm = lbl(btn, { Text = tostring(cfg.name or "tab"), TextColor3 = THEME.dim, TextTransparency = 0.4, ZIndex = 8, TextSize = sub and 14 or 15 })
 	local tl
 	if tip ~= "" then
 		nm.Position, nm.Size = UDim2.new(0, 36, 0, sub and 6 or 9), UDim2.new(1, -44, 0, sub and 16 or 18)
-		tl = lbl(btn, { Text = tip, TextColor3 = THEME.dim, TextTransparency = 0.3, Position = UDim2.new(0, 36, 0, sub and 22 or 27), Size = UDim2.new(1, -44, 0, sub and 11 or 12), TextSize = sub and 9 or 10, ZIndex = 8 })
+		tl = lbl(btn, { Text = tip, TextColor3 = THEME.dim, TextTransparency = lib.icy and 0.3 or 0.7, Position = UDim2.new(0, 36, 0, sub and 22 or 27), Size = UDim2.new(1, -44, 0, sub and 11 or 12), TextSize = sub and 9 or 10, ZIndex = 8 })
 	else
 		nm.Position, nm.Size = UDim2.new(0, 36, 0, 0), UDim2.new(1, -44, 1, 0)
 	end
@@ -3623,22 +3777,23 @@ local function maketab(win, cfg, parent)
 			tw(bar, { BackgroundTransparency = 0.05, Size = UDim2.new(0, 3, 0, H - 18) })
 			tw(ico, { ImageColor3 = THEME.text, ImageTransparency = 0 })
 			tw(nm, { TextColor3 = THEME.text, TextTransparency = 0 })
-			if tl then tw(tl, { TextTransparency = 0.12 }) end
+			if tl then tw(tl, { TextTransparency = lib.icy and 0.12 or 0.4 }) end
 		else
 			tw(hl, { BackgroundTransparency = 1 }); tw(bst, { Transparency = 1 })
 			tw(bar, { BackgroundTransparency = 1, Size = UDim2.new(0, 3, 0, 0) })
-			tw(ico, { ImageColor3 = THEME.dim, ImageTransparency = hover and 0 or 0.12 })
-			tw(nm, { TextColor3 = THEME.dim, TextTransparency = hover and 0 or 0.12 })
-			if tl then tw(tl, { TextTransparency = 0.3 }) end
+			tw(ico, { ImageColor3 = THEME.dim, ImageTransparency = lib.icy and (hover and 0 or 0.12) or (hover and 0.1 or 0.35) })
+			tw(nm, { TextColor3 = THEME.dim, TextTransparency = lib.icy and (hover and 0 or 0.12) or (hover and 0.15 or 0.4) })
+			if tl then tw(tl, { TextTransparency = lib.icy and 0.3 or 0.7 }) end
 		end
 	end
+	reapply[#reapply + 1] = function() if btn.Parent then tab:paint(tab.active) end end
 	hit.MouseEnter:Connect(function()
 		hover = true
 		if not tab.active then tw(hl, { BackgroundTransparency = 0.6 }); tw(ico, { ImageTransparency = 0.1 }); tw(nm, { TextTransparency = 0.15 }) end
 	end)
 	hit.MouseLeave:Connect(function()
 		hover = false
-		if not tab.active then tw(hl, { BackgroundTransparency = 1 }); tw(ico, { ImageTransparency = 0.12 }); tw(nm, { TextTransparency = 0.12 }) end
+		if not tab.active then tw(hl, { BackgroundTransparency = 1 }); tw(ico, { ImageTransparency = lib.icy and 0.12 or 0.35 }); tw(nm, { TextTransparency = lib.icy and 0.12 or 0.4 }) end
 	end)
 	local function relayout()
 		if tab.isopen then kids.Visible = true end
@@ -4663,7 +4818,7 @@ function lib:window(cfg)
 	YHX.changed = YHX.changed or {}
 	local function netshow(snow) net.on = not snow; netlayer.Visible = not snow end
 	YHX.changed[#YHX.changed + 1] = netshow
-	netshow(lib.snow)
+	netshow(lib.snow and lib.icy)
 	conn(RunService.RenderStepped, function(dt)
 		if win.open and net.on ~= false and shell.Visible then net.step(math.min(dt, 0.1)) end
 	end)
@@ -5288,7 +5443,7 @@ function lib:unload()
 	for _, c in ipairs(self.conns) do pcall(function() c:Disconnect() end) end
 	self.conns = {}
 	pcall(function() gui:Destroy() end)
-	YHX.decor, YHX.changed = {}, nil
+	YHX.decor, YHX.changed, YHX.either, self._themed = {}, nil, nil, {}
 	for k in pairs(self.flags) do self.flags[k] = nil end
 	for i = #self.keybinds, 1, -1 do self.keybinds[i] = nil end
 	for i = #self._toggles, 1, -1 do self._toggles[i] = nil end
