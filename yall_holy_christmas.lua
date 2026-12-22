@@ -107,13 +107,35 @@ function YHX.garland(parent, width, k, props, gate)
 		local y = (12 + 5.5 * math.sin(math.pi * ((x / w) % 0.5) / 0.5)) * k
 		local color = YHX.lights[i % #YHX.lights + 1]
 		local glow = YHX.make("ImageLabel", { Image = YHX.pic("glow"), ImageColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y + 10 * k), Size = UDim2.fromOffset(46 * k, 46 * k), ZIndex = z }, holder)
-		YHX.make("Frame", { BackgroundColor3 = Color3.fromRGB(52, 74, 66), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 1.2 * k), Size = UDim2.fromOffset(4.4 * k, 4 * k), ZIndex = z + 2 }, holder)
-		local bulb = YHX.make("ImageLabel", { Image = YHX.pic("bulb"), ImageColor3 = color, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 2.5 * k), Size = UDim2.fromOffset(10.5 * k, 16 * k), Rotation = (math.random() - 0.5) * 22, ZIndex = z + 3 }, holder)
+		YHX.make("Frame", { Name = "Socket", BackgroundColor3 = Color3.fromRGB(52, 74, 66), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 1.2 * k), Size = UDim2.fromOffset(4.4 * k, 4 * k), ZIndex = z + 2 }, holder)
+		local bulb = YHX.make("ImageLabel", { Image = YHX.pic("bulb"), ImageColor3 = color, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 2.5 * k), Size = UDim2.fromOffset(9.5 * k, 14.5 * k), Rotation = (math.random() - 0.5) * 22, ZIndex = z + 3 }, holder)
 		own[#own + 1] = { bulb = bulb, glow = glow, color = color, dark = color:Lerp(Color3.fromRGB(24, 30, 44), 0.5), seed = math.random() * 6.3, i = i, host = holder, gate = gate or holder }
 	end
 	for _, b in ipairs(own) do YHX.bulbs[#YHX.bulbs + 1] = b end
 	holder.Parent = parent
 	return holder
+end
+-- what hangs outside of the menu is not a part of its fading group: it follows the group by hand
+YHX.faded = setmetatable({}, { __mode = "k" })
+function YHX.follow(group, holders)
+	local parts = {}
+	for _, holder in ipairs(holders) do
+		for _, o in ipairs(holder:GetDescendants()) do
+			local glow = o:IsA("ImageLabel") and o.Image ~= "" and o.Image == YHX.pic("glow")
+			if o:IsA("ImageLabel") and not glow then parts[#parts + 1] = { o, "ImageTransparency", o.ImageTransparency }
+			elseif o.Name == "Socket" then parts[#parts + 1] = { o, "BackgroundTransparency", 0 } end
+		end
+	end
+	local function sync()
+		local hidden = group.GroupTransparency
+		for _, holder in ipairs(holders) do YHX.faded[holder] = hidden end
+		for _, p in ipairs(parts) do p[1][p[2]] = 1 - (1 - p[3]) * (1 - hidden) end
+		for _, b in ipairs(YHX.bulbs) do
+			if table.find(holders, b.host) then b.glow.ImageTransparency = 1 - (b.on or 0) * 0.95 * (1 - hidden) end
+		end
+	end
+	group:GetPropertyChangedSignal("GroupTransparency"):Connect(sync)
+	sync()
 end
 function YHX.step(dt)
 	YHX.clock += dt
@@ -146,7 +168,7 @@ function YHX.step(dt)
 			else on = math.sin(t * 3 + b.seed) + math.sin(t * 5.3 + b.seed * 3) > -0.5 and 1 or 0.15 end
 			b.on = (b.on or on) + (on - (b.on or on)) * 0.45
 			b.bulb.ImageColor3 = b.dark:Lerp(b.color, b.on)
-			b.glow.ImageTransparency = 1 - b.on * 0.95
+			b.glow.ImageTransparency = 1 - b.on * 0.95 * (1 - (YHX.faded[b.host] or 0))
 		end
 	end
 	if dead then
@@ -754,7 +776,7 @@ end
 function lib:_themebar(parent)
 	local pitch, dsize = 16, 12
 	local width = #self.themes * pitch
-	local bar = mk("CanvasGroup", { Name = "ThemePresets", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -46, 0.5, 0), Size = UDim2.fromOffset(width, 18), BackgroundTransparency = 1, ZIndex = 8 }, parent)
+	local bar = mk("CanvasGroup", { Name = "ThemePresets", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -46, 0.5, 3), Size = UDim2.fromOffset(width, 18), BackgroundTransparency = 1, ZIndex = 8 }, parent)
 	for i, p in ipairs(self.themes) do
 		local dot = mk("TextButton", { Name = p.name, Text = "", AutoButtonColor = false, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, (i - 1) * pitch + pitch / 2, 0.5, 0), Size = UDim2.fromOffset(dsize, dsize), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 9 }, bar)
 		corner(dot, "full")
@@ -3477,7 +3499,7 @@ local function buildpage(tab, win)
 	grad(gl, 90, { { 0, 1 }, { 0.5, 0.35 }, { 1, 1 } })
 	local ln = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), bind = { BackgroundColor3 = "line" } }, hr)
 	grad(ln, 0, { { 0, 1 }, { 0.12, 0.25 }, { 0.88, 0.25 }, { 1, 1 } })
-	local title = lbl(hd, { Text = GAME_NAME, TextTransparency = 0.3, TextColor3 = THEME.dim, Position = UDim2.fromOffset(17, 3), Size = UDim2.new(1, -(palw + 66), 1, -8), TextSize = 13, ZIndex = 7 })
+	local title = lbl(hd, { Text = GAME_NAME, TextTransparency = 0.3, TextColor3 = THEME.dim, Position = UDim2.fromOffset(17, 6), Size = UDim2.new(1, -(palw + 66), 1, -8), TextSize = 13, ZIndex = 7 })
 	local tb = mk("TextBox", {
 		Visible = false, TextTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), PlaceholderText = "search", BorderSizePixel = 0,
 		Size = UDim2.new(0, 0, 0, 27), ClipsDescendants = true, Text = "", ZIndex = 7, TextXAlignment = Enum.TextXAlignment.Left,
@@ -4631,8 +4653,9 @@ function lib:window(cfg)
 	local flurry = deco(mk("Frame", { Name = "Fall", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, body))
 	YHX.fall(flurry, phone and 12 or 24, 12, 1, 0.1, shell)
 	-- what hangs on the window from the outside
-	deco(YHX.garland(shell, size.X.Offset - 10, phone and 0.8 or 1.12, { Position = UDim2.fromOffset(5, phone and -17 or -25), Size = UDim2.new(1, -10, 0, 44), ZIndex = 26 }, shell))
-	deco(YHX.strip(shell, "icicles", 180, 20, { Position = UDim2.new(0, 10, 1, -1), Size = UDim2.new(1, -20, 0, 20), ZIndex = 3 }))
+	local fir = deco(YHX.garland(shell, size.X.Offset - 6, phone and 0.76 or 1, { Position = UDim2.fromOffset(3, phone and -12 or -15), Size = UDim2.new(1, -6, 0, 44), ZIndex = 26 }, shell))
+	local spikes = deco(YHX.strip(shell, "icicles", 180, 20, { Position = UDim2.new(0, 10, 1, -1), Size = UDim2.new(1, -20, 0, 20), ZIndex = 3 }))
+	YHX.follow(root, { fir, spikes })
 	local netlayer = mk("Frame", { ClipsDescendants = true, BackgroundTransparency = 1, ZIndex = 2, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, body)
 	local net = buildnet(netlayer)
 	win.net = net
