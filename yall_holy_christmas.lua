@@ -3528,6 +3528,7 @@ local function newcard(pg, cfg)
 	}, wrap)
 	corner(card, 7)
 	card:SetAttribute("yhSection", true)
+	pg.heads = pg.heads or {}
 	local shade = mk("UIGradient", { Rotation = 90 }, card)
 	either(shade, function(icy) shade.Color = ColorSequence.new(Color3.new(1, 1, 1), icy and Color3.fromRGB(196, 216, 234) or Color3.fromRGB(178, 178, 190)) end)
 	shadow(card, 2, 0.45, 12, -1, -1)
@@ -3537,6 +3538,7 @@ local function newcard(pg, cfg)
 	local collapsed = false
 	if cfg.title and not cfg.noheader then
 		local head = mk("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, hh), ZIndex = 5, BorderSizePixel = 0, bind = { BackgroundColor3 = "head" } }, card)
+		pg.heads[wrap] = head
 		corner(head, 7)
 		mk("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 8), ZIndex = 5, BorderSizePixel = 0, bind = { BackgroundColor3 = "head" } }, head)
 		local ic = icon(cfg.icon)
@@ -3585,6 +3587,79 @@ local function sidekey(s)
 	if s == "full" or s == 3 then return "full" end
 	return (s == "right" or s == 2) and "right" or "left"
 end
+function YHX.path(tab)
+	local own = tab._nm and tab._nm.Text or tab.name
+	return tab.parent and YHX.path(tab.parent) .. "  ›  " .. own or own
+end
+function YHX.show(pg, wrap)
+	local head = pg.heads[wrap]
+	lib:_locatecontrol({ _location = { pg = pg, tab = pg.tab, card = wrap, frame = nil } })
+	task.delay(0.42, function()
+		if not lib.alive or not wrap.Parent then return end
+		local old = wrap:FindFirstChild("SectionHighlight")
+		if old then old:Destroy() end
+		local glow = mk("Frame", { Name = "SectionHighlight", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, wrap.AbsoluteSize.Y / math.max(head and head.AbsoluteSize.Y / math.max(head.Size.Y.Offset, 1) or 1, 0.1)), ZIndex = 20, BorderSizePixel = 0, Active = false }, wrap)
+		glow.BackgroundColor3 = THEME.accent
+		corner(glow, 7)
+		local line = mk("UIStroke", { Color = THEME.accent, Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, glow)
+		for _ = 1, 3 do
+			if not glow.Parent then return end
+			tw(glow, { BackgroundTransparency = 0.84 }, TweenInfo.new(0.22)); tw(line, { Transparency = 0 }, TweenInfo.new(0.22))
+			task.wait(0.42)
+			if not glow.Parent then return end
+			tw(glow, { BackgroundTransparency = 0.96 }, TweenInfo.new(0.32)); tw(line, { Transparency = 0.55 }, TweenInfo.new(0.32))
+			task.wait(0.34)
+		end
+		if not glow.Parent then return end
+		tw(glow, { BackgroundTransparency = 1 }, TweenInfo.new(0.3)); tw(line, { Transparency = 1 }, TweenInfo.new(0.3))
+		task.wait(0.32)
+		glow:Destroy()
+	end)
+end
+-- the button is made the first time a section is found
+function YHX.gobutton(pg, wrap, on)
+	pg.gos = pg.gos or {}
+	local head, go = pg.heads and pg.heads[wrap], pg.gos[wrap]
+	if not head or not on and not go then return end
+	if not go then
+		go = mk("TextButton", { Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -28, 0.5, 0), Text = "", AutoButtonColor = false, Selectable = false,
+			BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 9, bind = { BackgroundColor3 = "accent" } }, head)
+		corner(go, 6)
+		stroke(go, "accent", 0.6)
+		local text = lbl(go, { Name = "Path", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -24, 1, 0), TextSize = 11, ZIndex = 10, TextTruncate = Enum.TextTruncate.AtEnd })
+		img(go, { Image = icon("chevron-right"), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(12, 12), ZIndex = 10, ScaleType = Enum.ScaleType.Fit })
+		go.MouseEnter:Connect(function() tw(go, { BackgroundTransparency = 0.68 }, FAST) end)
+		go.MouseLeave:Connect(function() tw(go, { BackgroundTransparency = 0.86 }, FAST) end)
+		go.MouseButton1Click:Connect(function() lib:chime("click"); YHX.show(pg, wrap) end)
+		pg.gos[wrap] = go
+	end
+	go.Visible = on
+	if on then
+		local path = YHX.path(pg.tab)
+		go.Path.Text = path
+		local room = math.max(60, head.AbsoluteSize.X / math.max(head.AbsoluteSize.Y / math.max(head.Size.Y.Offset, 1), 0.1) * 0.52)
+		go.Size = UDim2.fromOffset(math.min(math.ceil(tsize(path, 11, Enum.Font.GothamBold).X) + 34, room), 20)
+	end
+end
+function YHX.others(win, target, found)
+	local box = win._others
+	if not box then
+		if #found == 0 then return end
+		box = YHX.makeothers(win, target)
+	end
+	box.wrap.Visible = #found > 0
+	if #found == 0 then return end
+	box.wrap.Parent, box.wrap.LayoutOrder = target.left, 2000000
+	for index, row in ipairs(box.rows) do
+		local item = found[index]
+		row.frame.Visible, row.item = item ~= nil, item
+		if item then
+			local head = item[1].heads[item[2]]
+			local name = head and head:FindFirstChildOfClass("TextLabel")
+			row.name.Text, row.path.Text = name and name.Text or "", YHX.path(item[1].tab)
+		end
+	end
+end
 local function filterpage(pg, q)
 	q = string.lower(q or "")
 	local shown, frames = {}, {}
@@ -3603,17 +3678,42 @@ local function filterpage(pg, q)
 		local frame = e.display or e.frame
 		if not seen[frame] then frame.Visible = q == "" or frames[frame] == true; seen[frame] = true end
 	end
-	for _, card in ipairs(pg.cards) do card.Visible = q == "" or shown[card] == true end
-	return matches
+	for _, card in ipairs(pg.cards) do
+		card.Visible = q == "" or shown[card] == true
+		YHX.gobutton(pg, card, q ~= "" and shown[card] == true)
+	end
+	return matches, shown
 end
+function YHX.makeothers(win, pg)
+	local wrap, content = newcard(pg, { title = "In other tabs", icon = "search", side = "left", nochev = true, gap = 3 })
+	local box = { wrap = wrap, rows = {}, title = pg.heads[wrap] and pg.heads[wrap]:FindFirstChildOfClass("TextLabel") }
+	for index = 1, 14 do
+		local f = mk("TextButton", { LayoutOrder = index, Text = "", AutoButtonColor = false, Selectable = false, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Size = UDim2.new(1, 0, 0, 34), bind = { BackgroundColor3 = "head" } }, content)
+		corner(f, 6)
+		local row = { frame = f }
+		row.name = lbl(f, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -30, 0, 15), TextSize = 13, ZIndex = 7, TextTruncate = Enum.TextTruncate.AtEnd })
+		row.path = lbl(f, { Position = UDim2.fromOffset(8, 18), Size = UDim2.new(1, -30, 0, 12), TextSize = 10, ZIndex = 7, TextTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd })
+		img(f, { Image = icon("chevron-right"), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -7, 0.5, 0), Size = UDim2.fromOffset(13, 13), ZIndex = 7, ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Fit })
+		f.MouseEnter:Connect(function() tw(f, { BackgroundTransparency = 0.2 }, FAST) end)
+		f.MouseLeave:Connect(function() tw(f, { BackgroundTransparency = 1 }, FAST) end)
+		f.MouseButton1Click:Connect(function() if row.item then lib:chime("click"); YHX.show(row.item[1], row.item[2]) end end)
+		box.rows[index] = row
+	end
+	wrap.Visible = false
+	win._others = box
+	return box
+end
+lib._searchothers = function(win, pg) return win._others or YHX.makeothers(win, pg) end
 function lib:_applysearch(win, query, source)
 	local q = string.lower(query or "")
 	win._searchquery = q
 	local first, current
+	local all = {}
 	win._searchsync = true
 	for _, pg in ipairs(win._pages) do
 		if pg._searchbox and pg._searchbox.Text ~= q then pg._searchbox.Text = q end
-		local matches = filterpage(pg, q)
+		local matches, shown = filterpage(pg, q)
+		if q ~= "" then for _, card in ipairs(pg.cards) do if shown[card] then all[#all + 1] = { pg, card } end end end
 		if matches > 0 then
 			first = first or pg
 			if pg.tab == win.cur then current = pg end
@@ -3621,6 +3721,8 @@ function lib:_applysearch(win, query, source)
 	end
 	win._searchsync = false
 	local target = current or first
+	for index = #all, 1, -1 do if not target or all[index][1] == target then table.remove(all, index) end end
+	if target or win._others then YHX.others(win, target, all) end
 	if q ~= "" and target and win.cur ~= target.tab then
 		win:select(target.tab)
 		if target._opensearch then task.defer(target._opensearch, false) end
@@ -3769,6 +3871,7 @@ local function maketab(win, cfg, parent)
 	pad(kids, 10, 0, 0, 0)
 	local tab = setmetatable({ win = win, parent = parent, name = tostring(cfg.name or "tab"), btn = btn, kids = kids, kidsn = 0, isopen = false, active = false }, Tab)
 	tab._pg = buildpage(tab, win)
+	tab._nm = nm
 	tab.page = tab._pg.frame
 	local hover = false
 	function tab:paint(active)
