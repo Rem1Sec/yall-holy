@@ -945,25 +945,37 @@ do
 	end
 	-- a sound is an answer to a press: what a script switches by itself, above all while it starts, stays silent.
 	-- notices are heard on their own, but only once the loading is over
-	local pressed, last, born, noticed = -1, -1, os.clock(), -1
+	local pressed, last, born, noticed, lastkind = -1, -1, os.clock(), -1, nil
 	local function press(input)
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.Keyboard then pressed = os.clock() end
 	end
 	conn(UserInputService.InputBegan, press) conn(UserInputService.InputEnded, press)
-	function lib:chime(kind)
+	function lib:chime(kind, again)
 		if not self.sound or self.volume <= 0 then return end
 		local now = os.clock()
 		local genv = getgenv and getgenv() or _G
-		if now - last < 0.05 or genv.__yhSplash and genv.__yhSplash.alive then return end
+		if now - last < 0.05 and lastkind == kind or genv.__yhSplash and genv.__yhSplash.alive then return end
 		if kind == "soft" or kind == "notice" then
 			if now - born < 8 or now - noticed < 0.8 then return end
 			noticed = now
-		elseif now - pressed > 0.5 then return end
-		last = now
+		elseif now - pressed > 0.5 then
+			if not again then task.delay(0.03, function() if lib.alive ~= false then lib:chime(kind, true) end end) end
+			return
+		end
+		last, lastkind = now, kind
 		load()
 		local sound = sounds[kind == "soft" and "notice" or kind or "click"] or sounds.click
 		sound.Volume = self.volume / 100 * (sound.PlaybackRegionsEnabled and 0.9 or 0.45)
+		if not sound.IsLoaded and sound.SoundId ~= "" then
+			-- the very first press: play as soon as the file is ready
+			local started = os.clock()
+			task.spawn(function()
+				repeat task.wait() until sound.IsLoaded or os.clock() - started > 0.6
+				if sound.IsLoaded then sound:Play() end
+			end)
+			return
+		end
 		sound:Play()
 	end
 	function lib:settone(name)
@@ -971,6 +983,8 @@ do
 		self.tone = name
 		if self.sound then task.spawn(load) end
 	end
+	-- the files are read in advance, the first sound is on time
+	task.delay(1, function() if lib.alive ~= false and lib.sound then load() end end)
 	function lib:setvolume(value) self.volume = math.clamp(tonumber(value) or 60, 0, 100) end
 end
 local function mpos(input)
