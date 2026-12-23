@@ -821,6 +821,14 @@ function lib:settheme(name)
 	self:markdirty()
 	return true
 end
+-- the user has chosen a theme by hand: winter comes with its snow, ice and lights even if they were switched off before
+function lib:picktheme(name)
+	if name == "Winter" and not self.snow then
+		self:setsnow(true)
+		if self.onsnow then safe(self.onsnow, true) end
+	end
+	return self:settheme(name)
+end
 function lib:setgradient(enabled, angle)
 	self.gradient = enabled and true or false
 	if angle ~= nil then self.gradientangle = math.clamp(angle, 0, 360) end
@@ -864,7 +872,7 @@ function lib:_themebar(parent)
 		self._themeswatches[#self._themeswatches + 1] = { stroke = st, name = p.name }
 		dot.MouseEnter:Connect(function() tw(st, { Transparency = 0.15 }, FAST) end)
 		dot.MouseLeave:Connect(function() tw(st, { Transparency = self.themename == p.name and 0.15 or 1 }, FAST) end)
-		dot.MouseButton1Click:Connect(function() self:chime("click"); self:settheme(p.name) end)
+		dot.MouseButton1Click:Connect(function() self:chime("click"); self:picktheme(p.name) end)
 	end
 	return bar, width
 end
@@ -935,8 +943,24 @@ do
 			if id then sound.PlaybackRegion = NumberRange.new(YHX.pieces[name][1], YHX.pieces[name][2]) end
 		end
 	end
+	-- a sound is an answer to a press: what a script switches by itself, above all while it starts, stays silent.
+	-- notices are heard on their own, but only once the loading is over
+	local pressed, last, born, noticed = -1, -1, os.clock(), -1
+	local function press(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.Keyboard then pressed = os.clock() end
+	end
+	conn(UserInputService.InputBegan, press) conn(UserInputService.InputEnded, press)
 	function lib:chime(kind)
 		if not self.sound or self.volume <= 0 then return end
+		local now = os.clock()
+		local genv = getgenv and getgenv() or _G
+		if now - last < 0.05 or genv.__yhSplash and genv.__yhSplash.alive then return end
+		if kind == "soft" or kind == "notice" then
+			if now - born < 8 or now - noticed < 0.8 then return end
+			noticed = now
+		elseif now - pressed > 0.5 then return end
+		last = now
 		load()
 		local sound = sounds[kind == "soft" and "notice" or kind or "click"] or sounds.click
 		sound.Volume = self.volume / 100 * (sound.PlaybackRegionsEnabled and 0.9 or 0.45)
@@ -1149,6 +1173,14 @@ conn(UserInputService.InputEnded, function(input)
 		dragend = nil
 		if e then pcall(e) end
 	end
+	local alt = lib._alt
+	if t == Enum.UserInputType.Keyboard and alt and alt.key == input.KeyCode then
+		task.delay(0.06, function()
+			if lib._alt ~= alt or os.clock() - alt.at > 0.7 or not lib.alive then return end
+			lib._alt = nil
+			for _, w in ipairs(lib.wins) do if w.bind == alt.key then w:toggle() end end
+		end)
+	end
 	if t == Enum.UserInputType.Keyboard then
 		for _, el in ipairs(lib.keybinds) do
 			if el.value == input.KeyCode and el.down then
@@ -1159,6 +1191,7 @@ conn(UserInputService.InputEnded, function(input)
 		end
 	end
 end)
+conn(UserInputService.WindowFocusReleased, function() lib._alt = nil end)
 local modal, modalclose, modalbox, closemodal, modalshadow, modalscale
 conn(UserInputService.InputBegan, function(input, gp)
 	local t = input.UserInputType
@@ -1198,14 +1231,17 @@ conn(UserInputService.InputBegan, function(input, gp)
 		return
 	end
 	if gp or t ~= Enum.UserInputType.Keyboard then return end
+	local alt = input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt
+	lib._alt = alt and { key = input.KeyCode, at = os.clock() } or nil
 	for _, w in ipairs(lib.wins) do
-		if w.bind and input.KeyCode == w.bind then w:toggle() end
+		if w.bind and input.KeyCode == w.bind and not alt then w:toggle() end
 	end
 	for _, el in ipairs(lib.keybinds) do
 		if el.value and el.value == input.KeyCode and not el.down then
 			el.down = true
 			if lib._hkpaint then lib._hkpaint() end
 			safe(el.callback, el.value)
+			if lib._hksound then lib._hksound(el) end
 		end
 	end
 end)
@@ -1951,7 +1987,7 @@ local function container_new(parent, ctx)
 		local e = { parent = self.parent, colors = {} }
 		e.preset = self:combo({
 			name = "Theme", list = names,
-			callback = function(nme) if nme ~= "Custom" then lib:settheme(nme) end end,
+			callback = function(nme) if nme ~= "Custom" then lib:picktheme(nme) end end,
 		})
 		e.gradient = self:checkbox({
 			name = "Gradient", hud = false,
@@ -2400,11 +2436,12 @@ local hkroot = mk("CanvasGroup", {
 	ZIndex = 2000, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), Visible = false, GroupTransparency = 1,
 }, gui)
 mk("UIListLayout", { Padding = UDim.new(0, 7), FillDirection = Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Left, SortOrder = Enum.SortOrder.LayoutOrder }, hkroot)
-pad(hkroot, 10, 10, 10, 10)
+pad(hkroot, 7, 10, 10, 10)
 mk("UIScale", { Scale = lib.mobile and 0.8 or 1 }, hkroot)
 do
 	local tw_ = tsize("hotkeys", 14, Enum.Font.GothamBold).X
-	local hp = glass(hkroot, { LayoutOrder = 0, Size = UDim2.fromOffset(53 + math.ceil(tw_), 36), Flakes = 0 })
+	local hpwrap = mk("Frame", { LayoutOrder = 0, BackgroundTransparency = 1, Size = UDim2.fromOffset(56 + math.ceil(tw_), 36), ZIndex = 2 }, hkroot)
+	local hp = glass(hpwrap, { Position = UDim2.fromOffset(3, 0), Size = UDim2.fromOffset(53 + math.ceil(tw_), 36), Flakes = 0 })
 	fastdrag(hp, hkroot)
 	lib:place(hkroot, "hotkeys")
 	local inner = mk("Frame", { BackgroundTransparency = 1, ZIndex = 3, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, hp)
@@ -2453,6 +2490,7 @@ end
 local function hklisten(el, r)
 	if hkListening then return end
 	hkListening = el
+	lib:chime("tick")
 	r.key.Text = "..."
 	lib._hkpaint()
 	setlistener(function(k, cancel)
@@ -2467,8 +2505,15 @@ local function hklisten(el, r)
 		if lib._hkrefresh then lib._hkrefresh() end
 	end)
 end
+function lib._hksound(el)
+	task.defer(function()
+		local target = el._el
+		if el.active or target and type(target.get) == "function" then lib:chime(hkstate(el) and "on" or "off") else lib:chime("click") end
+	end)
+end
 -- the switch on the left flips the feature; binds that only fire once get pressed instead
 local function hkflip(el)
+	lib._hksound(el)
 	local target = el._el
 	if target and type(target.get) == "function" and type(target.set) == "function" then
 		target:set(not target:get())
@@ -2487,7 +2532,7 @@ local function hkmake(el)
 		BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, GroupTransparency = 1,
 		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 0),
 	}, hkroot)
-	pad(row, 0, 3, 3, 3)
+	pad(row, 3, 3, 3, 3)
 	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	-- switch
 	local sw = hkpill(row, 1, { Size = UDim2.fromOffset(44, 30) })
@@ -3683,7 +3728,7 @@ local function newcard(pg, cfg)
 	vlist(card, 0)
 	local hh = cfg.headh or 32
 	local content, chev
-	local collapsed = false
+	local collapsed, folds = false, 0
 	if cfg.title and not cfg.noheader then
 		local head = mk("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, hh), ZIndex = 5, BorderSizePixel = 0, bind = { BackgroundColor3 = "head" } }, card)
 		pg.heads[wrap] = head
@@ -3706,17 +3751,15 @@ local function newcard(pg, cfg)
 				collapsed = not collapsed
 				lib:chime("tick")
 				local info = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-				local full = card.AbsoluteSize.Y
-				wrap.ClipsDescendants = true
-				if collapsed then
-					wrap.AutomaticSize = Enum.AutomaticSize.None
-					wrap.Size = UDim2.new(1, 0, 0, full)
-					tw(wrap, { Size = UDim2.new(1, 0, 0, hh + 2) }, info)
-				else
-					tw(wrap, { Size = UDim2.new(1, 0, 0, full) }, info).Completed:Connect(function()
-						if not collapsed then wrap.AutomaticSize = Enum.AutomaticSize.Y; wrap.ClipsDescendants = false end
-					end)
-				end
+				-- the card itself gets smaller, so the shadow and the outline follow its lower edge all the time
+				local scale = math.max(head.AbsoluteSize.Y / hh, 0.01)
+				card.ClipsDescendants = true
+				card.Size, card.AutomaticSize = UDim2.new(1, 0, 0, card.AbsoluteSize.Y / scale), Enum.AutomaticSize.None
+				folds += 1
+				local mark = folds
+				tw(card, { Size = UDim2.new(1, 0, 0, collapsed and hh + 2 or hh + 2 + content.AbsoluteSize.Y / scale) }, info).Completed:Connect(function()
+					if folds == mark and not collapsed then card.AutomaticSize = Enum.AutomaticSize.Y; card.Size = UDim2.new(1, 0, 0, 0); card.ClipsDescendants = false end
+				end)
 				tw(chev, { Rotation = collapsed and 0 or 180 }, info)
 			end)
 		end
@@ -4454,8 +4497,8 @@ function Tab:configs(cfg)
 end
 function lib:togglemenus()
 	local any = false
-	for _, w in ipairs(self.wins) do if w.open then any = true end end
-	for _, w in ipairs(self.wins) do w:toggle(not any) end
+	for _, w in ipairs(self.wins) do if w.open and not w.apart then any = true end end
+	for _, w in ipairs(self.wins) do if not w.apart then w:toggle(not any) end end
 end
 local function pngstrip(data, tol, tol2)
 	if type(data) ~= "string" or data:sub(1, 8) ~= "\137PNG\13\10\26\10" then return nil end
@@ -5164,12 +5207,12 @@ function lib:window(cfg)
 	local pf = 1
 	local radius = tonumber(cfg.radius) or 9
 	local logo = cfg.logo or self.logo or ""
-	if cfg.title then self:retitle(cfg.title) end
-	local win = { open = true, tabn = 0, size = size, side = side, tabsList = {}, _pages = {}, _searchquery = "", _searchsync = false }
+	if cfg.title and not cfg.apart then self:retitle(cfg.title) end
+	local win = { open = true, apart = cfg.apart == true, tabn = 0, size = size, side = side, tabsList = {}, _pages = {}, _searchquery = "", _searchsync = false }
 	local shell = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Name = randname(), Active = true, ZIndex = 1400, Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, Size = size, Visible = false }, gui)
 	local uiscale = mk("UIScale", { Scale = 0.96 * self.scale * pf }, shell)
 	win.shell = shell
-	lib:place(shell, "menu" .. (#lib.wins > 0 and #lib.wins + 1 or ""))
+	lib:place(shell, cfg.place or "menu" .. (#lib.wins > 0 and #lib.wins + 1 or ""))
 	local sh = mk("Frame", { BackgroundTransparency = 1, ZIndex = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, shell)
 	corner(sh, radius)
 	local shadows = { { shadow(sh, 0, 1, 16, 2, -1), 0.2 }, { shadow(sh, 0, 1, 38, 12, -2), 0.45 } }
@@ -5432,7 +5475,24 @@ function lib:window(cfg)
 	win:setbind(cfg.bind or "LeftControl")
 	self.wins[#self.wins + 1] = win
 	self:_autocfg()
+	if cfg.hidden then
+		-- built in advance: everything is laid out once without being seen, so the first opening does not stutter
+		win.open = false
+		task.defer(function()
+			shell.Visible = true
+			task.wait(0.2)
+			if not win.open then shell.Visible = false end
+		end)
+	end
+	function win:remove()
+		self:toggle(false)
+		local index = table.find(lib.wins, self)
+		if index then table.remove(lib.wins, index) end
+		if lib.focus == self then lib.focus = lib.wins[1] end
+		task.delay(0.3, function() shell:Destroy() end)
+	end
 	task.defer(function()
+		if cfg.hidden or cfg.apart then return end
 		win:render()
 		lib:setwatermark(lib.watermark)
 		lib._hkrefresh()
