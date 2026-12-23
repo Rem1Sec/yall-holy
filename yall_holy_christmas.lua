@@ -1200,6 +1200,7 @@ local function dragto(handle, target, onclick, smooth, guard)
 		local baseX, baseY = target.AbsolutePosition.X, target.AbsolutePosition.Y
 		local moved = false
 		local lastX, lastY = ox, oy
+		smoothers[target] = nil
 		local function place(nx, ny)
 			local cx, cy = nx, ny
 			if smooth then
