@@ -5046,20 +5046,20 @@ do
 	end
 	YHX.favorites = function(win, cfg)
 		cfg = cfg or {}
-		local scope = cfg.key or win.title or "menu"
+		local scope = cfg.key or GUI_NAME
 		if type(read()[scope]) ~= "table" then read()[scope] = {} end
 		local kept, fav, bykey = read()[scope], {}, {}
 		local tab = win:tab({ name = cfg.name or "Favorites", icon = "star", tip = cfg.tip or "what you starred" })
 		tab.btn.Parent.LayoutOrder = -1
 		local list = tab:section({ name = cfg.name or "Favorites", icon = "star", side = "left", nostar = true })
-		local hint = list:label({ name = cfg.hint or "Point at a function and press the star, or add it from the list on the right", wrap = true })
+		list:label({ name = cfg.hint or "Point at a function and press the star, or add it from the list on the right", wrap = true })
+		local hintrow = tab._pg.elems[#tab._pg.elems].frame
 		local pick = tab:section({ name = cfg.addname or "Add a function", icon = "star", side = "right", nostar = true })
 		local where, what, tabs = nil, nil, {}
 		local function hintpaint()
 			local any = false
 			for _, item in pairs(bykey) do if item.copy and item.copyrow.Visible then any = true end end
-			local row = hint.frame or hint.__frame
-			if row then row.Visible = not any end
+			hintrow.Visible = not any
 		end
 		local function paint(item)
 			if not item.star then return end
@@ -5095,6 +5095,11 @@ do
 			table.sort(names)
 			return names
 		end
+		local function fill(page)
+			local names = choices(page)
+			what:setlist(names)
+			if not what:get() then what:set(names[1], true) end
+		end
 		local queued = false
 		local function refresh()
 			if queued then return end
@@ -5104,7 +5109,8 @@ do
 				if not lib.alive or not where then return end
 				table.sort(tabs)
 				where:setlist(table.clone(tabs))
-				what:setlist(choices(where:get()))
+				if not where:get() then where:set(tabs[1], true) end
+				fill(where:get())
 			end)
 		end
 		function fav.add(item)
@@ -5127,7 +5133,7 @@ do
 			if table.find(kept, item.key) then task.defer(show, item) end
 			refresh()
 		end
-		where = pick:combo({ name = cfg.tabname or "Tab", list = {}, callback = function(value) if what then what:setlist(choices(value)) end end })
+		where = pick:combo({ name = cfg.tabname or "Tab", list = {}, callback = function(value) if what then fill(value) end end })
 		what = pick:combo({ name = cfg.functionname or "Function", list = {} })
 		local function chosen()
 			for _, item in pairs(bykey) do if item.page == where:get() and item.cfg.name == what:get() then return item end end
