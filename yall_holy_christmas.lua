@@ -2830,14 +2830,18 @@ mk("UIListLayout", {
 	HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
 }, wmroot)
 pad(wmroot, 10, 10, 10, 10)
-mk("UIScale", { Scale = lib.mobile and 0.8 or 1 }, wmroot)
+mk("UIScale", { Scale = lib.mobile and 0.76 or 1 }, wmroot)
 lib._kit = { wmroot = wmroot, glass = glass, inner = pill_inner, lbl = lbl, img = img, icon = icon, mk = mk, corner = corner,
 	stroke = stroke, pad = pad, vlist = vlist, tw = tw, fastdrag = fastdrag, tsize = tsize, theme = THEME, reapply = reapply, snow = YHX, deco = deco, icy = icy }
 local wm_title
 do
 	local f = glass(wmroot, { LayoutOrder = 1, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X })
 	fastdrag(f, wmroot, function() lib:togglemenus() end)
-	lib:place(wmroot, "watermark")
+	if lib.mobile then
+		-- the top row of a phone belongs to Roblox and to the game: name, FPS, ping and time stand under it, in the middle
+		wmroot.AnchorPoint, wmroot.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 54)
+	end
+	lib:place(wmroot, lib.mobile and "phone hud" or "watermark")
 	local inner = pill_inner(f, true)
 	pad(inner, 13, 13, 0, 0)
 	mk("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, inner)
