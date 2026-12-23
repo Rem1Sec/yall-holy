@@ -212,14 +212,11 @@ end
 	local bg = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Active = true }, g)
 	local evening = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, bg)
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(9, 20, 44)), ColorSequenceKeypoint.new(0.55, Color3.fromRGB(33, 70, 116)), ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 168, 208)) }) }, evening)
-	make("ImageLabel", { Image = pic("glow"), ImageColor3 = Color3.fromRGB(176, 220, 255), ImageTransparency = 0.45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromOffset(980 * k, 760 * k), ZIndex = 1 }, bg)
+	make("ImageLabel", { Image = pic("glow"), ImageColor3 = Color3.fromRGB(176, 220, 255), ImageTransparency = 0.62, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromOffset(980 * k, 760 * k), ZIndex = 1 }, bg)
 	local far = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, bg)
-	YHX.fall(far, 60, 12 * k, 2, 0.25)
-	make("ImageLabel", { Image = pic("drift"), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 200 * k), ZIndex = 3 }, bg)
-	local near = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4 }, bg)
-	YHX.fall(near, 26, 30 * k, 4, 0.1)
-	make("ImageLabel", { Image = pic("frost"), ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(168, 168, 172, 172), SliceScale = 2.4 * k, Size = UDim2.fromScale(1, 1), ImageTransparency = 0.1, ZIndex = 5 }, bg)
-	YHX.garland(bg, view.X, 1.7 * k, { Position = UDim2.fromOffset(0, -8 * k), ZIndex = 6 })
+	YHX.fall(far, 24, 11 * k, 2, 0.3)
+	make("ImageLabel", { Image = pic("drift"), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 150 * k), ZIndex = 3 }, bg)
+	YHX.garland(bg, view.X, 1.25 * k, { Position = UDim2.fromOffset(0, -7 * k), ZIndex = 6 })
 	local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(240, 248, 255), BackgroundTransparency = 1, ZIndex = 5 }, g)
 	local box = Instance.new("CanvasGroup")
 	box.BackgroundTransparency, box.AnchorPoint, box.Position, box.Size, box.ZIndex = 1, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.47), UDim2.fromOffset(340, 190), 3
@@ -292,9 +289,6 @@ end
 	make("UIStroke", { Color = Color3.fromRGB(240, 249, 255), Transparency = 0.25, Thickness = 1.5 }, ring)
 	local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(236, 70, 82), ClipsDescendants = true }, track)
 	local cane = make("ImageLabel", { Image = pic("cane"), ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(-20, -3), Size = UDim2.fromOffset(290, 20) }, fill)
-	-- snow gathers on the bar while it fills
-	local pile = make("Frame", { AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, -109, 0, 121), Size = UDim2.fromOffset(0, 13), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4 }, box)
-	make("ImageLabel", { Image = pic("cap_s"), ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(120, 13), Size = UDim2.fromOffset(240, 13) }, pile)
 	local sub = Instance.new("TextLabel")
 	sub.BackgroundTransparency, sub.AnchorPoint, sub.Position, sub.Size = 1, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 148), UDim2.new(1, 0, 0, 14)
 	sub.Font, sub.TextSize, sub.TextColor3, sub.Text = Enum.Font.GothamMedium, 12, Color3.fromRGB(196, 222, 244), "loading..."
@@ -315,7 +309,6 @@ end
 		if sp.target >= 1 and sp.shown > 0.995 then sp.shown = 1 end
 		fill.Size = UDim2.fromScale(sp.shown, 1)
 		cane.Position = UDim2.fromOffset(-20 + (os.clock() * 16) % 20, -3)
-		pile.Size = UDim2.fromOffset(math.max(0, 230 * sp.shown - 18), 13)
 		drawLine(sp.shown)
 	end)
 	function sp.kill()
@@ -2839,7 +2832,9 @@ function lib:notify(cfg)
 	hit.InputBegan:Connect(function(input)
 		if dead or (input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch) then return end
 		local origin, delta = mpos(input), Vector2.zero
+		local pressed = os.clock()
 		moved = false
+		if entry.hold then entry.hold(true) end
 		startdrag(function(pos)
 			if dead then return end
 			delta = pos - origin
@@ -2847,6 +2842,9 @@ function lib:notify(cfg)
 			tw(slide, { Position = UDim2.fromOffset(math.min(0, delta.X), 0) }, NOW)
 		end, function()
 			if dead then return end
+			-- holding it to read is not a click
+			if os.clock() - pressed > 0.4 then moved = true end
+			if entry.hold then entry.hold(false) end
 			if delta.X < -W * 0.22 and math.abs(delta.X) > math.abs(delta.Y) then
 				dismiss("swipe")
 			else
@@ -2862,12 +2860,32 @@ function lib:notify(cfg)
 	nlist[#nlist + 1] = entry
 	tw(holder, { Size = UDim2.new(1, 0, 0, H + 8) }, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
 	tw(slide, { Position = UDim2.fromOffset(0, 0) }, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
-	tw(bar, { Size = UDim2.new(0, 0, 0, 2) }, TweenInfo.new(life, Enum.EasingStyle.Linear))
-	task.delay(life, function() dismiss("timeout") end)
+	local left, held, run = life, false, 0
+	local since = os.clock()
+	local function count()
+		run = run + 1
+		local mine = run
+		since = os.clock()
+		bar.Size = UDim2.new(left / life, -12 * left / life, 0, 2)
+		tw(bar, { Size = UDim2.new(0, 0, 0, 2) }, TweenInfo.new(left, Enum.EasingStyle.Linear))
+		task.delay(left, function() if mine == run and not held then dismiss("timeout") end end)
+	end
+	entry.hold = function(on)
+		if dead or held == on then return end
+		held, entry.held = on, on
+		if on then
+			run = run + 1
+			left = math.max(0.6, left - (os.clock() - since))
+			tw(bar, { Size = UDim2.new(left / life, -12 * left / life, 0, 3) }, NOW)
+		else
+			count()
+		end
+	end
+	count()
 	local cap = self:_getnoticecap()
 	while #nlist > cap do
 		local oldest
-		for _, e in ipairs(nlist) do if not e.required then oldest = e; break end end
+		for _, e in ipairs(nlist) do if not e.required and not e.held then oldest = e; break end end
 		if not oldest then break end
 		oldest.dismiss("capacity")
 	end
