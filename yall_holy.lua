@@ -6,7 +6,7 @@
 	local TS = game:GetService("TweenService")
 	local RS = game:GetService("RunService")
 	local Lighting = game:GetService("Lighting")
-	local sp = { target = 0.06, shown = 0, alive = true }
+	local sp: any = { target = 0.06, shown = 0, alive = true }
 	genv.__yhSplash = sp
 	local g = Instance.new("ScreenGui")
 	g.Name, g.IgnoreGuiInset, g.ResetOnSpawn, g.DisplayOrder = "YHSplash", true, false, 10000
@@ -85,11 +85,11 @@
 	local track = Instance.new("Frame")
 	track.AnchorPoint, track.Position, track.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 110), UDim2.fromOffset(170, 3)
 	track.BackgroundColor3, track.BackgroundTransparency, track.BorderSizePixel = Color3.new(1, 1, 1), 0.85, 0
-	local tc = Instance.new("UICorner") tc.CornerRadius = UDim.new(1, 0) tc.Parent = track
+	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
 	track.Parent = box
 	local fill = Instance.new("Frame")
 	fill.Size, fill.BackgroundColor3, fill.BorderSizePixel = UDim2.fromScale(0, 1), Color3.new(1, 1, 1), 0
-	local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(1, 0) fc.Parent = fill
+	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
 	fill.Parent = track
 	local blur = Instance.new("BlurEffect")
 	blur.Name, blur.Size = "YHSplashBlur", 0
@@ -176,13 +176,12 @@ local TextService = game:GetService("TextService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
-local GuiService = game:GetService("GuiService")
 local LP = Players.LocalPlayer
 
 local GAME_NAME = "game name"
 local _gameNameSetters = {}
 local function saname(s)
-	s = tostring(s or ""):gsub("[^%w%s%-%_\128-\255]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	s = tostring(s or ""):gsub("[^%w%s%-_\128-\255]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
 	local low = string.lower(s)
 	if low == "" or low == "game name" or low == "place name" then return nil end
 	return s
@@ -190,7 +189,7 @@ end
 local GAME_DIR = saname(game.Name) or saname(game.PlaceName) or ("place-" .. tostring(game.PlaceId or 0))
 task.spawn(function()
 	local ok, info = pcall(function()
-		return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+		return game:GetService("MarketplaceService"):GetProductInfoAsync(game.PlaceId)
 	end)
 	if ok and info and type(info.Name) == "string" and info.Name ~= "" then
 		GAME_NAME = info.Name
@@ -258,14 +257,11 @@ end
 local IS_PHONE
 do
 	local UIS = UserInputService
-	local cam = workspace.CurrentCamera
-	local vp = cam and cam.ViewportSize
 	local touch = UIS.TouchEnabled
-	local wide = vp ~= nil and vp.X >= 1000
 	-- a small Roblox window on a PC is still a PC: phone layout only on touch devices without a keyboard
 	IS_PHONE = touch and not UIS.KeyboardEnabled
 end
-local lib = {
+local lib: any = {
 	ver = "1",
 	alive = true,
 	theme = THEME,
@@ -417,18 +413,6 @@ local function shadow(p, oy, tr, blur, spread, z)
 		sh.Spread = UDim2.fromOffset(spread, spread)
 		sh.Parent = p
 		return sh
-	end)
-	if ok then return s end
-	return nil
-end
-local function softshadow(parent, grow, tr, oy)
-	local ok, s = pcall(function()
-		return mk("ImageLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, oy or 6), Size = UDim2.new(1, grow, 1, grow),
-			BackgroundTransparency = 1, Image = "rbxassetid://5554236805", ImageColor3 = Color3.new(0, 0, 0),
-			ImageTransparency = tr or 0.5, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(23, 23, 277, 277),
-			SliceScale = 1, ZIndex = 0, BorderSizePixel = 0,
-		}, parent)
 	end)
 	if ok then return s end
 	return nil
@@ -657,7 +641,7 @@ local function insideany(f, pos, pd)
 		if d:IsA("GuiObject") and d.Visible then
 			local pp, vis = d, true
 			while pp and pp ~= f do
-				if pp:IsA("GuiObject") and not pp.Visible then vis = false break end
+				if pp:IsA("GuiObject") and not pp.Visible then vis = false; break end
 				pp = pp.Parent
 			end
 			if vis then
@@ -694,7 +678,7 @@ local function ispop(frame)
 end
 local function closepop(frame)
 	for i, e in ipairs(stack) do
-		if e.frame == frame then closeto(i - 1) return end
+		if e.frame == frame then closeto(i - 1); return end
 	end
 end
 local function popbounds(owner)
@@ -911,20 +895,16 @@ local function dragto(handle, target, onclick, smooth, guard)
 		if guard and not guard(start) then return end
 		local p = target.Position
 		local ox, oy, sx, sy = p.X.Offset, p.Y.Offset, p.X.Scale, p.Y.Scale
-		local as = target.AbsoluteSize
-		local baseX, baseY = target.AbsolutePosition.X, target.AbsolutePosition.Y
 		local moved = false
-		local lastX, lastY = ox, oy
 		local function place(nx, ny)
 			local cx, cy = nx, ny
 			if smooth then
 				local m = smoothers[target]
-				if not m then m = { cx = cx, cy = cy } smoothers[target] = m end
+				if not m then m = { cx = cx, cy = cy }; smoothers[target] = m end
 				m.sx, m.sy = sx, sy
 				m.gx, m.gy = cx, cy
 				m.active = true
 			else
-				lastX, lastY = cx, cy
 				target.Position = UDim2.new(sx, cx, sy, cy)
 			end
 		end
@@ -955,9 +935,8 @@ conn(RunService.RenderStepped, function(dt)
 		end
 	end
 end)
-local container
 local function container_new(parent, ctx)
-	local c = { parent = parent }
+	local c: any = { parent = parent }
 	local n = 0
 	local function click() lib:chime("click") end
 	local function row(h, name)
@@ -984,11 +963,11 @@ local function container_new(parent, ctx)
 		if cfg.flag then
 			local cb = el.callback
 			if type(cb) == "function" and not el._wrapped then
-				el.callback = function(...) lib:markdirty() return cb(...) end
+				el.callback = function(...) lib:markdirty(); return cb(...) end
 			end
 			local setter = el.set
 			if type(setter) == "function" then
-				el.set = function(self, ...) lib:markdirty() return setter(self, ...) end
+				el.set = function(self, ...) lib:markdirty(); return setter(self, ...) end
 				if el.setkey then el.setkey = el.set end
 			end
 			el._wrapped = true
@@ -1110,7 +1089,7 @@ local function container_new(parent, ctx)
 			end)
 		end)
 		node.MouseButton2Click:Connect(function()
-			if ispop(pop) then closepop(pop) return end
+			if ispop(pop) then closepop(pop); return end
 			paintbox()
 			paintmode()
 			keybox.Text = el.bind.key and el.bind.key.Name or "None"
@@ -1420,7 +1399,7 @@ local function container_new(parent, ctx)
 			mark()
 		end
 		box.MouseButton1Click:Connect(function()
-			if pop and ispop(pop) then closepop(pop) return end
+			if pop and ispop(pop) then closepop(pop); return end
 			build()
 			popshow(pop)
 			tw(chev, { Rotation = 180 }, FAST)
@@ -1536,7 +1515,7 @@ local function container_new(parent, ctx)
 		end
 		sw.MouseButton1Click:Connect(function()
 			if not pk then pk = buildpicker() end
-			if ispop(pk.frame) then closepop(pk.frame) return end
+			if ispop(pk.frame) then closepop(pk.frame); return end
 			pk.paint()
 			popshow(pk.frame)
 			openpop(pk.frame, sw, function() pophide(pk.frame) end)
@@ -1817,7 +1796,6 @@ local function container_new(parent, ctx)
 	end
 	return c
 end
-container = container_new
 local function glass(parent, p)
 	local f = mk("Frame", {
 		BackgroundTransparency = 0.16, ZIndex = 2, BorderSizePixel = 0, Active = true, ClipsDescendants = true,
@@ -2349,9 +2327,9 @@ function lib:notify(cfg)
 		local active = 0
 		for _, e in ipairs(nlist) do if e.required then active = active + 1 end end
 		if active >= cap then
-			local queued = { cfg = cfg }
+			local queued: any = { cfg = cfg }
 			queued.dismiss = function(reason)
-				if queued.live then queued.live.dismiss(reason) return end
+				if queued.live then queued.live.dismiss(reason); return end
 				for i, e in ipairs(nqueue) do
 					if e == queued then table.remove(nqueue, i); safe(cfg.ondismiss, reason or "dismiss"); break end
 				end
@@ -2493,7 +2471,7 @@ local function openmodal(cfg, withinput)
 	end
 	pad(box, 20, 20, 18, 18); vlist(box, 12)
 	local o = 0
-	local function nxt() o = o + 1 return o end
+	local function nxt() o = o + 1; return o end
 	lbl(box, { Text = tostring(cfg.title or ""), LayoutOrder = nxt(), Size = UDim2.new(1, 0, 0, 20), TextSize = 15, ZIndex = 502 })
 	if cfg.text and cfg.text ~= "" then
 		local h = tsize(cfg.text, 12, Enum.Font.GothamMedium, 288).Y
@@ -3340,11 +3318,11 @@ function Tab:clone(cfg)
 	cfg = cfg or {}
 	local pg = self._pg
 	local height = tonumber(cfg.height) or 250
-	local card, content = newcard(pg, { title = cfg.name or "Character", icon = "user", side = sidekey(cfg.side), loose = true })
+	local _, content = newcard(pg, { title = cfg.name or "Character", icon = "user", side = sidekey(cfg.side), loose = true })
 	local vp = mk("ViewportFrame", { Size = UDim2.new(1, 0, 0, height - 50), BackgroundTransparency = 1, ZIndex = 6, BorderSizePixel = 0, Ambient = Color3.fromRGB(160, 160, 170), LightColor = Color3.new(1, 1, 1) }, content)
 	local cam = mk("Camera", { FieldOfView = tonumber(cfg.fov) or 40 }, vp)
 	vp.CurrentCamera = cam
-	local obj = { viewport = vp, camera = cam, angle = 0 }
+	local obj: any = { viewport = vp, camera = cam, angle = 0 }
 	local zoom = tonumber(cfg.zoom) or 7
 	local center = Vector3.new()
 	local function aim()
@@ -3396,7 +3374,7 @@ function Tab:gallery(cfg)
 	cfg = cfg or {}
 	local pg = self._pg
 	local height = tonumber(cfg.height) or 250
-	local card, content = newcard(pg, { title = cfg.name or "LIST", icon = cfg.icon or "list", side = sidekey(cfg.side), loose = true })
+	local _, content = newcard(pg, { title = cfg.name or "LIST", icon = cfg.icon or "list", side = sidekey(cfg.side), loose = true })
 	local multi = cfg.multi and true or false
 	local cell, gap = tonumber(cfg.cell) or 64, tonumber(cfg.gap) or 6
 	local tools = mk("Frame", { LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), ZIndex = 6 }, content)
@@ -3545,10 +3523,10 @@ function Tab:gallery(cfg)
 	if cfg.flag then
 		if type(o.callback) == "function" then
 			local pcb = o.callback
-			o.callback = function(...) lib:markdirty() return pcb(...) end
+			o.callback = function(...) lib:markdirty(); return pcb(...) end
 		end
 		local pset = o.set
-		o.set = function(self, ...) lib:markdirty() return pset(self, ...) end
+		o.set = function(self, ...) lib:markdirty(); return pset(self, ...) end
 		lib.flags[cfg.flag] = o; o.flag = cfg.flag
 	end
 	return o
@@ -3658,7 +3636,7 @@ function Tab:configs(cfg)
 	local actions = {
 		{ icon = "save", fn = function()
 			local n = tb.Text ~= "" and tb.Text or chosen
-			if n == "" then say("enter a name first") return end
+			if n == "" then say("enter a name first"); return end
 			if lib:saveconfig(n) then say("saved: " .. n); lib:notify({ title = "saved", text = n, icon = "save" }) else say("save failed") end
 			refresh()
 		end },
@@ -3669,7 +3647,7 @@ function Tab:configs(cfg)
 		{ icon = "file-text", fn = function() refresh(); say(#lib:listconfigs() .. " config(s)") end },
 		{ icon = "trash-2", fn = function()
 			local n = tb.Text ~= "" and tb.Text or chosen
-			if n == "" then say("pick a config first") return end
+			if n == "" then say("pick a config first"); return end
 			lib:confirm({
 				title = "delete config", text = "delete '" .. n .. "'?", confirm = "delete", cancel = "cancel",
 				callback = function() lib:deleteconfig(n); say("deleted: " .. n); refresh() end,
@@ -3699,8 +3677,7 @@ end
 local function pngstrip(data, tol, tol2)
 	if type(data) ~= "string" or data:sub(1, 8) ~= "\137PNG\13\10\26\10" then return nil end
 	local floor = math.floor
-	local sbyte, schar, ssub, srep = string.byte, string.char, string.sub, string.rep
-	local unpack = table.unpack or unpack
+	local sbyte, schar, ssub = string.byte, string.char, string.sub
 	local tconcat = table.concat
 local function slowXor(a, b)
 		local r, bit = 0, 1
@@ -3889,18 +3866,6 @@ local function slowXor(a, b)
 		end
 		return out, outn
 	end
-	local function bytesToString(t, n)
-		local parts, p = {}, 0
-		local i = 1
-		while i <= n do
-			local j = i + 2047
-			if j > n then j = n end
-			p = p + 1
-			parts[p] = string.char(unpack(t, i, j))
-			i = j + 1
-		end
-		return table.concat(parts)
-	end
 	local function u32(v)
 		return string.char(floor(v / 16777216) % 256, floor(v / 65536) % 256, floor(v / 256) % 256, v % 256)
 	end
@@ -4078,7 +4043,7 @@ local function resolveasset(src, wantnobg)
 			if ok and a then return a end
 		end
 	end
-	local data, fromlocal = localbytes(src)
+	local data = localbytes(src)
 	if not data then
 		local direct = src
 		local id = src:match("imgur%.com/a/([%w%-_]+)") or src:match("^imgur:([%w%-_]+)")
@@ -4258,7 +4223,7 @@ function lib:window(cfg)
 	local radius = tonumber(cfg.radius) or 9
 	local logo = cfg.logo or self.logo or ""
 	if cfg.title then self:retitle(cfg.title) end
-	local win = { open = true, tabn = 0, size = size, side = side, tabsList = {}, _pages = {}, _searchquery = "", _searchsync = false }
+	local win: any = { open = true, tabn = 0, size = size, side = side, tabsList = {}, _pages = {}, _searchquery = "", _searchsync = false }
 	local shell = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Name = randname(), Active = true, ZIndex = 1400, Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, Size = size, Visible = false }, gui)
 	local uiscale = mk("UIScale", { Scale = 0.96 * self.scale * pf }, shell)
 	win.shell = shell
@@ -4285,7 +4250,7 @@ function lib:window(cfg)
 	win.root = root
 	local frame = mk("Frame", { BackgroundTransparency = 1, ZIndex = 20, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, root)
 	corner(frame, radius); stroke(frame, "line", 0.6)
-	local base = mk("Frame", { ZIndex = 0, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	mk("Frame", { ZIndex = 0, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
 	local body = mk("Frame", { Position = UDim2.fromOffset(side, 0), ClipsDescendants = true, ZIndex = 1, BorderSizePixel = 0, Size = UDim2.new(1, -side, 1, 0), bind = { BackgroundColor3 = "bg" } }, root)
 	corner(body, radius)
 	mk("Frame", { ZIndex = 1, BorderSizePixel = 0, Size = UDim2.new(0, radius, 1, 0), bind = { BackgroundColor3 = "bg" } }, body)
@@ -4340,7 +4305,7 @@ function lib:window(cfg)
 			if not moved and (math.abs(dx) + math.abs(dy)) > 3 then moved = true end
 			if not moved then return end
 			local m = smoothers[shell]
-			if not m then m = { cx = ox, cy = oy } smoothers[shell] = m end
+			if not m then m = { cx = ox, cy = oy }; smoothers[shell] = m end
 			m.sx, m.sy = sx, sy
 			m.gx, m.gy = ox + dx, oy + dy
 			m.active = true
@@ -4707,7 +4672,7 @@ do
 	end)
 	function lib:mobtn(cfg)
 		mseq = mseq + 1
-		local el = { flag = cfg.flag, fn = cfg.fn, get = cfg.get, on = false, name = tostring(cfg.tip or mseq) }
+		local el: any = { flag = cfg.flag, fn = cfg.fn, get = cfg.get, on = false, name = tostring(cfg.tip or mseq) }
 		local vs, step, rows, cols = mgrid()
 		local x, y
 		for s = 0, rows * cols - 1 do
@@ -4811,7 +4776,7 @@ do
 	end
 	function lib:remobtn(el)
 		for i, e in ipairs(mlist) do
-			if e == el then table.remove(mlist, i) break end
+			if e == el then table.remove(mlist, i); break end
 		end
 		mcancel(el)
 		if el and el.btn then pcall(function() el.btn:Destroy() end) end
@@ -4929,6 +4894,7 @@ function lib:unload()
 	for i = #nqueue, 1, -1 do nqueue[i] = nil end
 	self._startupcontrols = {}
 	dragfn, dragend, listener = nil, nil, nil
+	return nil
 end
 return lib
 end)
@@ -5096,16 +5062,16 @@ local ok2, err = xpcall(function()
 		local place = tonumber(raw:match("placeId=(%d+)")) or game.PlaceId
 		local conn
 		conn = TeleportService.TeleportInitFailed:Connect(function(_, result, msg)
-			if conn then conn:Disconnect() conn = nil end
+			if conn then conn:Disconnect(); conn = nil end
 			notify("Teleport failed", tostring(msg ~= "" and msg or result), "x", 8)
 		end)
 		task.delay(20, function()
-			if conn then conn:Disconnect() conn = nil end
+			if conn then conn:Disconnect(); conn = nil end
 		end)
 		notify("Server", "joining " .. id, "activity", 6)
 		local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(place, id, LP) end)
 		if not ok then
-			if conn then conn:Disconnect() conn = nil end
+			if conn then conn:Disconnect(); conn = nil end
 			notify("Teleport failed", tostring(err), "x", 8)
 		end
 	end
@@ -5125,6 +5091,7 @@ local ok2, err = xpcall(function()
 			local ok, err = lib:setautostart(on)
 			if not ok then notify("Autostart", err, "x", 8); return false end
 			notify("Autostart", on and "Runs after rejoining, latest source from GitHub. Unload disables it." or "disabled", "power", 6)
+			return nil
 		end,
 	})
 	lib._startupcontrols = lib._startupcontrols or {}
@@ -5197,4 +5164,3 @@ local ok2, err = xpcall(function()
 end, debug.traceback)
 if not ok2 then warn("[ui] BUILD ERROR: " .. tostring(err)) end
 return lib
-
