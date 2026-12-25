@@ -3,7 +3,7 @@
 -- Same API as yall_holy.lua. New: lib:setsnow(on), lib:banned({ reason, till, discord }), section:frame({ height }),
 -- win:favorites({ name, key }) - a tab with everything the user has starred, lib:settone(name) and lib:setvolume(percent) - interface sounds,
 -- lib:setremember(on) - windows and HUD stand where they were left, also in the next game
-local YHX = { snow = true, decor = {}, flakes = {}, bulbs = {}, ids = {}, clock = 0 }
+local YHX: any = { snow = true, decor = {}, flakes = {}, bulbs = {}, ids = {}, clock = 0 }
 YHX.files = {
 	cap_s = "iVBORw0KGgoAAAANSUhEUgAAAPAAAAAaCAMAAAC+VCFEAAAAkFBMVEUAAAD1+v7b7Pv8//76/P7g7vrd8f3R5vvP5vrU6frS5/v4/P7P6Pzd8/36/P76/P7Z8P271O3I2PXr6++5x/De9P+ysuXb9v/f9//h7/vh7/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC08z60AAAAMHRSTlMA/vwRd//6d0W4iIgRu0S7RBERERF3ESKIiLsAAAAAAAAAAAAAAAAAAAAAAAAAAACQVuszAAACpUlEQVR42u1Xi5KjIBAEFORlomb3Xv//oTeDoGgU0ehVqi5dta9EeqZ72jFLyAf/CkVRlANu8NfFVXyF20WFNroojaFz3Etzqm6scp9XIPDD9IWKK9ydszrD7zQFMwzjlcq3lSpkqr+cwzkRcJu8mqj2gCuNr2hGVviV5qIfd76vEcpUGUIP4/586z1QqqHnwU07eXeanfXI602FYJhTpc6G/Yh0Y4IOFyOnt8cRV+j+U2qw9ffGBtgrmLMe+3vm4WgEfo6DPdnwwiFqHAMeIxGRkxtIhVOdPSw+4QkQ7AS9TCwysz1aGetbYYwwOpiF1EJpXelK9YQML8wxk7P+ZAytdUQe0sM3u3uOHHY0Ya40tMdy04Fa4buCjkCwrINZ0DSrwmoorPzlZCPzdpdiPBmjqxjlQxD9aFJks/Ais5B2gdnKeluxjx1oLaV1/XXIJQXF8IIw3c03v+2sNGzsegXQ1cqzA8i5d5NCBHDok5xPBsrY+DXqXXv8qi3FLrAQBzufBZqFb65RW7QkLXi1K2cnDk3UTU9WjTnHW0sMMceLlJHSKBrK8RQzKOaTnTTXS5djh9B4o7Tr1F8xN52lLqnXnaWDXBcrhSvHLRI/TB/k4aLGxzWtN1LstsPTzaK69aOtbdMf38b8+PtilMxplT7bfH83C1OnuI2srbRyazj2BMsxXIQypyvuuNh0Q26e3YJX7NfxmDp00u4lazFSZthGBWzecuoJBj+jZ+UeJJBday1sSMGzp5ClGMn9IJpoSR6xsrUbLsFiqWVOV2C9tiE5QTE/MIVF7sj0MPLXrVz75yDrKllWNrpXesWg94wOgLtqJyPn51h5HvApyHE//7iCXbkniSTkvRRf2JRmon4vvbAc4OPhdU3ZgrwffkrywQf/D/4CETkbUSI+xqgAAAAASUVORK5CYII=",
 	cap_l = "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",
@@ -34,6 +34,7 @@ do
 			for part in path:gmatch("[^%.]+") do at = type(at) == "table" and at[part] or nil end
 			if type(at) == "function" then return at end
 		end
+		return nil
 	end
 	local function decode(text)
 		local native = pick("base64_decode", "crypt.base64decode", "crypt.base64_decode", "crypt.base64.decode", "base64.decode")
@@ -47,7 +48,7 @@ do
 		for i = 1, #text - 3, 4 do
 			local a, b, c, d = text:byte(i, i + 3)
 			local v = map[a] * 262144 + map[b] * 4096 + (map[c] or 0) * 64 + (map[d] or 0)
-			buffer.writeu8(out, n, v // 65536) buffer.writeu8(out, n + 1, v // 256 % 256) buffer.writeu8(out, n + 2, v % 256)
+			buffer.writeu8(out, n, v // 65536); buffer.writeu8(out, n + 1, v // 256 % 256); buffer.writeu8(out, n + 2, v % 256)
 			n += c == 61 and 1 or d == 61 and 2 or 3
 		end
 		return buffer.readstring(out, 0, n)
@@ -56,9 +57,9 @@ do
 	function YHX.tone(name)
 		local id
 		pcall(function()
-			local show, write, exists, folder, isfolder = pick("getcustomasset", "getsynasset"), pick("writefile"), pick("isfile"), pick("makefolder"), pick("isfolder")
+			local show, write, exists, folder, isdir = pick("getcustomasset", "getsynasset"), pick("writefile"), pick("isfile"), pick("makefolder"), pick("isfolder")
 			if not show or not write or not YHX.tones[name] then return end
-			for _, path in ipairs({ "yall holy", "yall holy/sounds" }) do if not isfolder(path) then folder(path) end end
+			for _, path in ipairs({ "yall holy", "yall holy/sounds" }) do if not isdir(path) then folder(path) end end
 			local path = "yall holy/sounds/" .. string.lower(name) .. "_aee45a.ogg"
 			if not exists(path) then write(path, decode(YHX.tones[name])) end
 			id = show(path)
@@ -70,9 +71,9 @@ do
 			YHX.ids[name] = ""
 			pcall(function()
 				local show = pick("getcustomasset", "getsynasset")
-				local write, exists, folder, isfolder = pick("writefile"), pick("isfile"), pick("makefolder"), pick("isfolder")
+				local write, exists, folder, isdir = pick("writefile"), pick("isfile"), pick("makefolder"), pick("isfolder")
 				if not show or not write then return end
-				for _, path in ipairs({ "yall holy", "yall holy/christmas" }) do if not isfolder(path) then folder(path) end end
+				for _, path in ipairs({ "yall holy", "yall holy/christmas" }) do if not isdir(path) then folder(path) end end
 				local path = "yall holy/christmas/" .. name .. "_aee45a.png"
 				if not exists(path) then write(path, decode(YHX.files[name])) end
 				YHX.ids[name] = show(path)
@@ -110,7 +111,7 @@ function YHX.fall(layer, count, big, z, light, gate)
 		local size = star and 7 + depth * big or 2.5 + depth * big * 0.35
 		local o = YHX.make("ImageLabel", { Name = "Flake", Image = YHX.pic("flakes"), ImageRectSize = Vector2.new(64, 64), ImageRectOffset = Vector2.new(star and 64 * (i % 9 // 3) or 192, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ImageTransparency = (light or 0.15) + (1 - depth) * 0.45, ZIndex = z or 1 }, layer)
-		if o.Image == "" then o.BackgroundColor3, o.BackgroundTransparency = Color3.fromRGB(236, 247, 255), 0.4 YHX.round(o) end
+		if o.Image == "" then o.BackgroundColor3, o.BackgroundTransparency = Color3.fromRGB(236, 247, 255), 0.4; YHX.round(o) end
 		YHX.flakes[#YHX.flakes + 1] = { o = o, host = layer, gate = gate or layer, x = math.random(), y = math.random(), v = 0.03 + depth * 0.07, sway = 2 + big * 0.35 * math.random(), ph = math.random() * 6.3, spin = star and (math.random() - 0.5) * 50 or 0 }
 	end
 end
@@ -211,7 +212,7 @@ function YHX.run()
 		local step = math.min(passed, 0.1)
 		passed = 0
 		YHX.step(step)
-		if #YHX.flakes == 0 and #YHX.bulbs == 0 then YHX.loop:Disconnect() YHX.loop = nil end
+		if #YHX.flakes == 0 and #YHX.bulbs == 0 then YHX.loop:Disconnect(); YHX.loop = nil end
 	end)
 end
 
@@ -223,7 +224,7 @@ end
 	local TS = game:GetService("TweenService")
 	local RS = game:GetService("RunService")
 	local Lighting = game:GetService("Lighting")
-	local sp = { target = 0.06, shown = 0, alive = true }
+	local sp: any = { target = 0.06, shown = 0, alive = true }
 	genv.__yhSplash = sp
 	local make, pic = YHX.make, YHX.pic
 	local g = Instance.new("ScreenGui")
@@ -304,7 +305,7 @@ end
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 212, 255)) }, title)
 	title.Parent = box
 	local now = os.date("*t")
-	local wish = make("TextLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 91), Size = UDim2.new(1, 0, 0, 16), Font = Enum.Font.GothamMedium, TextSize = 12,
+	make("TextLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 91), Size = UDim2.new(1, 0, 0, 16), Font = Enum.Font.GothamMedium, TextSize = 12,
 		TextColor3 = Color3.fromRGB(214, 236, 255), Text = now.month == 12 and "Merry Christmas & Happy New Year " .. now.year + 1 or now.month == 1 and "Happy New Year " .. now.year or "winter edition" }, box)
 	local track = make("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 126), Size = UDim2.fromOffset(230, 14), BackgroundColor3 = Color3.fromRGB(226, 242, 255), BackgroundTransparency = 0.72 }, box)
 	YHX.round(track)
@@ -403,13 +404,12 @@ local TextService = game:GetService("TextService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
-local GuiService = game:GetService("GuiService")
 local LP = Players.LocalPlayer
 
 local GAME_NAME = "game name"
 local _gameNameSetters = {}
 local function saname(s)
-	s = tostring(s or ""):gsub("[^%w%s%-%_\128-\255]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	s = tostring(s or ""):gsub("[^%w%s%-_\128-\255]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
 	local low = string.lower(s)
 	if low == "" or low == "game name" or low == "place name" then return nil end
 	return s
@@ -417,7 +417,7 @@ end
 local GAME_DIR = saname(game.Name) or saname(game.PlaceName) or ("place-" .. tostring(game.PlaceId or 0))
 task.spawn(function()
 	local ok, info = pcall(function()
-		return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+		return game:GetService("MarketplaceService"):GetProductInfoAsync(game.PlaceId)
 	end)
 	if ok and info and type(info.Name) == "string" and info.Name ~= "" then
 		GAME_NAME = info.Name
@@ -486,14 +486,11 @@ end
 local IS_PHONE
 do
 	local UIS = UserInputService
-	local cam = workspace.CurrentCamera
-	local vp = cam and cam.ViewportSize
 	local touch = UIS.TouchEnabled
-	local wide = vp ~= nil and vp.X >= 1000
 	-- a small Roblox window on a PC is still a PC: phone layout only on touch devices without a keyboard
 	IS_PHONE = touch and not UIS.KeyboardEnabled
 end
-local lib = {
+local lib: any = {
 	ver = "1",
 	alive = true,
 	theme = THEME,
@@ -649,18 +646,6 @@ local function shadow(p, oy, tr, blur, spread, z)
 		sh.Spread = UDim2.fromOffset(spread, spread)
 		sh.Parent = p
 		return sh
-	end)
-	if ok then return s end
-	return nil
-end
-local function softshadow(parent, grow, tr, oy)
-	local ok, s = pcall(function()
-		return mk("ImageLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, oy or 6), Size = UDim2.new(1, grow, 1, grow),
-			BackgroundTransparency = 1, Image = "rbxassetid://5554236805", ImageColor3 = Color3.new(0, 0, 0),
-			ImageTransparency = tr or 0.5, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(23, 23, 277, 277),
-			SliceScale = 1, ZIndex = 0, BorderSizePixel = 0,
-		}, parent)
 	end)
 	if ok then return s end
 	return nil
@@ -843,7 +828,7 @@ end
 function lib:_loadthemeconfig(cfg)
 	-- a theme saved by the usual edition stays there: here the winter one is on until another theme is picked
 	if type(cfg) ~= "table" or cfg.edition ~= "christmas" then return end
-	if cfg.name == "Winter" then self:settheme("Winter") return end
+	if cfg.name == "Winter" then self:settheme("Winter"); return end
 	if type(cfg.colors) == "table" then
 		for _, c in ipairs(self.themecolors) do
 			local hex = cfg.colors[c.key]
@@ -950,7 +935,7 @@ do
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.Keyboard then pressed = os.clock() end
 	end
-	conn(UserInputService.InputBegan, press) conn(UserInputService.InputEnded, press)
+	conn(UserInputService.InputBegan, press); conn(UserInputService.InputEnded, press)
 	function lib:chime(kind, again)
 		if not self.sound or self.volume <= 0 then return end
 		local now = os.clock()
@@ -1013,7 +998,7 @@ local function insideany(f, pos, pd)
 		if d:IsA("GuiObject") and d.Visible then
 			local pp, vis = d, true
 			while pp and pp ~= f do
-				if pp:IsA("GuiObject") and not pp.Visible then vis = false break end
+				if pp:IsA("GuiObject") and not pp.Visible then vis = false; break end
 				pp = pp.Parent
 			end
 			if vis then
@@ -1050,7 +1035,7 @@ local function ispop(frame)
 end
 local function closepop(frame)
 	for i, e in ipairs(stack) do
-		if e.frame == frame then closeto(i - 1) return end
+		if e.frame == frame then closeto(i - 1); return end
 	end
 end
 local function popbounds(owner)
@@ -1278,7 +1263,7 @@ do
 		if data then return data end
 		data = {}
 		pcall(function()
-			if isfile(PATH) then local ok, got = pcall(function() return HttpService:JSONDecode(readfile(PATH)) end) if ok and type(got) == "table" then data = got end end
+			if isfile(PATH) then local ok, got = pcall(function() return HttpService:JSONDecode(readfile(PATH)) end); if ok and type(got) == "table" then data = got end end
 		end)
 		return data
 	end
@@ -1348,21 +1333,17 @@ local function dragto(handle, target, onclick, smooth, guard)
 		if guard and not guard(start) then return end
 		local p = target.Position
 		local ox, oy, sx, sy = p.X.Offset, p.Y.Offset, p.X.Scale, p.Y.Scale
-		local as = target.AbsoluteSize
-		local baseX, baseY = target.AbsolutePosition.X, target.AbsolutePosition.Y
 		local moved = false
-		local lastX, lastY = ox, oy
 		smoothers[target] = nil
 		local function place(nx, ny)
 			local cx, cy = nx, ny
 			if smooth then
 				local m = smoothers[target]
-				if not m then m = { cx = cx, cy = cy } smoothers[target] = m end
+				if not m then m = { cx = cx, cy = cy }; smoothers[target] = m end
 				m.sx, m.sy = sx, sy
 				m.gx, m.gy = cx, cy
 				m.active = true
 			else
-				lastX, lastY = cx, cy
 				target.Position = UDim2.new(sx, cx, sy, cy)
 			end
 		end
@@ -1398,9 +1379,8 @@ conn(RunService.RenderStepped, function(dt)
 		end
 	end
 end)
-local container
 local function container_new(parent, ctx)
-	local c = { parent = parent }
+	local c: any = { parent = parent }
 	local n = 0
 	local function click() lib:chime("click") end
 	local function row(h, name)
@@ -1427,11 +1407,11 @@ local function container_new(parent, ctx)
 		if cfg.flag then
 			local cb = el.callback
 			if type(cb) == "function" and not el._wrapped then
-				el.callback = function(...) lib:markdirty() return cb(...) end
+				el.callback = function(...) lib:markdirty(); return cb(...) end
 			end
 			local setter = el.set
 			if type(setter) == "function" then
-				el.set = function(self, ...) lib:markdirty() return setter(self, ...) end
+				el.set = function(self, ...) lib:markdirty(); return setter(self, ...) end
 				if el.setkey then el.setkey = el.set end
 			end
 			el._wrapped = true
@@ -1553,7 +1533,7 @@ local function container_new(parent, ctx)
 			end)
 		end)
 		node.MouseButton2Click:Connect(function()
-			if ispop(pop) then closepop(pop) return end
+			if ispop(pop) then closepop(pop); return end
 			paintbox()
 			paintmode()
 			keybox.Text = el.bind.key and el.bind.key.Name or "None"
@@ -1866,7 +1846,7 @@ local function container_new(parent, ctx)
 			mark()
 		end
 		box.MouseButton1Click:Connect(function()
-			if pop and ispop(pop) then closepop(pop) return end
+			if pop and ispop(pop) then closepop(pop); return end
 			build()
 			popshow(pop)
 			tw(chev, { Rotation = 180 }, FAST)
@@ -1982,7 +1962,7 @@ local function container_new(parent, ctx)
 		end
 		sw.MouseButton1Click:Connect(function()
 			if not pk then pk = buildpicker() end
-			if ispop(pk.frame) then closepop(pk.frame) return end
+			if ispop(pk.frame) then closepop(pk.frame); return end
 			pk.paint()
 			popshow(pk.frame)
 			openpop(pk.frame, sw, function() pophide(pk.frame) end)
@@ -2283,7 +2263,6 @@ local function container_new(parent, ctx)
 	end
 	return c
 end
-container = container_new
 local function deco(o)
 	YHX.decor[#YHX.decor + 1] = o
 	o.Visible = lib.snow and lib.icy
@@ -2340,7 +2319,7 @@ local function restain()
 	if #swap == 0 then return end
 	local function stain(o, prop)
 		local now = o[prop]
-		for _, e in ipairs(swap) do if now == e[1] then o[prop] = THEME[e[2]] return end end
+		for _, e in ipairs(swap) do if now == e[1] then o[prop] = THEME[e[2]]; return end end
 	end
 	local function visit(o)
 		if o:IsA("GuiObject") then
@@ -2960,9 +2939,9 @@ function lib:notify(cfg)
 		local active = 0
 		for _, e in ipairs(nlist) do if e.required then active = active + 1 end end
 		if active >= cap then
-			local queued = { cfg = cfg }
+			local queued: any = { cfg = cfg }
 			queued.dismiss = function(reason)
-				if queued.live then queued.live.dismiss(reason) return end
+				if queued.live then queued.live.dismiss(reason); return end
 				for i, e in ipairs(nqueue) do
 					if e == queued then table.remove(nqueue, i); safe(cfg.ondismiss, reason or "dismiss"); break end
 				end
@@ -2999,7 +2978,7 @@ function lib:notify(cfg)
 	lbl(inner, { Text = btxt, Position = UDim2.fromOffset(tx, (phone and 11 or 15) + th), Size = UDim2.fromOffset(avail, bh), Font = Enum.Font.GothamMedium, TextSize = bs, TextColor3 = THEME.dim, ZIndex = 404, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
 	local bar = mk("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, 0), Size = UDim2.new(1, -12, 0, 2), ZIndex = 405, BorderSizePixel = 0, BackgroundTransparency = 0.1, BackgroundColor3 = cfg.tone or THEME.accent }, f)
 	local dead, moved = false, false
-	local entry = { required = cfg.required, frame = f }
+	local entry: any = { required = cfg.required, frame = f }
 	local function dismiss(reason)
 		if dead then return end
 		dead = true
@@ -3129,7 +3108,7 @@ local function openmodal(cfg, withinput)
 	end
 	pad(box, 20, 20, 18, 18); vlist(box, 12)
 	local o = 0
-	local function nxt() o = o + 1 return o end
+	local function nxt() o = o + 1; return o end
 	lbl(box, { Text = tostring(cfg.title or ""), LayoutOrder = nxt(), Size = UDim2.new(1, 0, 0, 20), TextSize = 15, ZIndex = 502 })
 	if cfg.text and cfg.text ~= "" then
 		local h = tsize(cfg.text, 12, Enum.Font.GothamMedium, 288).Y
@@ -3254,7 +3233,7 @@ function lib:banned(cfg)
 		closed = true
 		TweenService:Create(shade, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
 		TweenService:Create(body, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 1, H) }):Play()
-		task.delay(0.27, function() screen:Destroy() if cfg.callback then pcall(cfg.callback) end end)
+		task.delay(0.27, function() screen:Destroy(); if cfg.callback then pcall(cfg.callback) end end)
 	end)
 	screen.Parent = host
 	TweenService:Create(shade, TweenInfo.new(0.3), { BackgroundTransparency = 0.35 }):Play()
@@ -3665,10 +3644,10 @@ function lib:saveconfig(name)
 	end)
 end
 function lib:loadconfig(name)
-	local rf, isfile = fsok("readfile"), fsok("isfile")
+	local rf, isf = fsok("readfile"), fsok("isfile")
 	local path = self:cfgfile(name)
 	if not rf or not path then return false end
-	if isfile and not isfile(path) then return false end
+	if isf and not isf(path) then return false end
 	local ok, data = pcall(function() return HttpService:JSONDecode(rf(path)) end)
 	if not ok or type(data) ~= "table" then return false end
 	self:setconfig(data)
@@ -3835,7 +3814,7 @@ function YHX.gobutton(pg, wrap, on)
 			BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 9, bind = { BackgroundColor3 = "accent" } }, head)
 		corner(go, 6)
 		stroke(go, "accent", 0.6)
-		local text = lbl(go, { Name = "Path", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -24, 1, 0), TextSize = 11, ZIndex = 10, TextTruncate = Enum.TextTruncate.AtEnd })
+		lbl(go, { Name = "Path", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -24, 1, 0), TextSize = 11, ZIndex = 10, TextTruncate = Enum.TextTruncate.AtEnd })
 		img(go, { Image = icon("chevron-right"), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(12, 12), ZIndex = 10, ScaleType = Enum.ScaleType.Fit })
 		go.MouseEnter:Connect(function() tw(go, { BackgroundTransparency = 0.68 }, FAST) end)
 		go.MouseLeave:Connect(function() tw(go, { BackgroundTransparency = 0.86 }, FAST) end)
@@ -3899,7 +3878,7 @@ function YHX.makeothers(win, pg)
 	for index = 1, 14 do
 		local f = mk("TextButton", { LayoutOrder = index, Text = "", AutoButtonColor = false, Selectable = false, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Size = UDim2.new(1, 0, 0, 34), bind = { BackgroundColor3 = "head" } }, content)
 		corner(f, 6)
-		local row = { frame = f }
+		local row: any = { frame = f }
 		row.name = lbl(f, { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -30, 0, 15), TextSize = 13, ZIndex = 7, TextTruncate = Enum.TextTruncate.AtEnd })
 		row.path = lbl(f, { Position = UDim2.fromOffset(8, 18), Size = UDim2.new(1, -30, 0, 12), TextSize = 10, ZIndex = 7, TextTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd })
 		img(f, { Image = icon("chevron-right"), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -7, 0.5, 0), Size = UDim2.fromOffset(13, 13), ZIndex = 7, ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Fit })
@@ -4030,7 +4009,7 @@ local function buildpage(tab, win)
 		showtitle()
 	end
 	sb.MouseButton1Click:Connect(function()
-		if sopen then tb.Text = "" closesearch()
+		if sopen then tb.Text = ""; closesearch()
 		elseif os.clock() - sclosedat > 0.35 then opensearch() end
 	end)
 	sb.MouseEnter:Connect(function()
@@ -4162,11 +4141,11 @@ function Tab:clone(cfg)
 	cfg = cfg or {}
 	local pg = self._pg
 	local height = tonumber(cfg.height) or 250
-	local card, content = newcard(pg, { title = cfg.name or "Character", icon = "user", side = sidekey(cfg.side), loose = true })
+	local _, content = newcard(pg, { title = cfg.name or "Character", icon = "user", side = sidekey(cfg.side), loose = true })
 	local vp = mk("ViewportFrame", { Size = UDim2.new(1, 0, 0, height - 50), BackgroundTransparency = 1, ZIndex = 6, BorderSizePixel = 0, Ambient = Color3.fromRGB(160, 160, 170), LightColor = Color3.new(1, 1, 1) }, content)
 	local cam = mk("Camera", { FieldOfView = tonumber(cfg.fov) or 40 }, vp)
 	vp.CurrentCamera = cam
-	local obj = { viewport = vp, camera = cam, angle = 0 }
+	local obj: any = { viewport = vp, camera = cam, angle = 0 }
 	local zoom = tonumber(cfg.zoom) or 7
 	local center = Vector3.new()
 	local function aim()
@@ -4218,7 +4197,7 @@ function Tab:gallery(cfg)
 	cfg = cfg or {}
 	local pg = self._pg
 	local height = tonumber(cfg.height) or 250
-	local card, content = newcard(pg, { title = cfg.name or "LIST", icon = cfg.icon or "list", side = sidekey(cfg.side), loose = true })
+	local _, content = newcard(pg, { title = cfg.name or "LIST", icon = cfg.icon or "list", side = sidekey(cfg.side), loose = true })
 	local multi = cfg.multi and true or false
 	local cell, gap = tonumber(cfg.cell) or 64, tonumber(cfg.gap) or 6
 	local tools = mk("Frame", { LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), ZIndex = 6 }, content)
@@ -4367,10 +4346,10 @@ function Tab:gallery(cfg)
 	if cfg.flag then
 		if type(o.callback) == "function" then
 			local pcb = o.callback
-			o.callback = function(...) lib:markdirty() return pcb(...) end
+			o.callback = function(...) lib:markdirty(); return pcb(...) end
 		end
 		local pset = o.set
-		o.set = function(self, ...) lib:markdirty() return pset(self, ...) end
+		o.set = function(self, ...) lib:markdirty(); return pset(self, ...) end
 		lib.flags[cfg.flag] = o; o.flag = cfg.flag
 	end
 	return o
@@ -4480,7 +4459,7 @@ function Tab:configs(cfg)
 	local actions = {
 		{ icon = "save", fn = function()
 			local n = tb.Text ~= "" and tb.Text or chosen
-			if n == "" then say("enter a name first") return end
+			if n == "" then say("enter a name first"); return end
 			if lib:saveconfig(n) then say("saved: " .. n); lib:notify({ title = "saved", text = n, icon = "save" }) else say("save failed") end
 			refresh()
 		end },
@@ -4491,7 +4470,7 @@ function Tab:configs(cfg)
 		{ icon = "file-text", fn = function() refresh(); say(#lib:listconfigs() .. " config(s)") end },
 		{ icon = "trash-2", fn = function()
 			local n = tb.Text ~= "" and tb.Text or chosen
-			if n == "" then say("pick a config first") return end
+			if n == "" then say("pick a config first"); return end
 			lib:confirm({
 				title = "delete config", text = "delete '" .. n .. "'?", confirm = "delete", cancel = "cancel",
 				callback = function() lib:deleteconfig(n); say("deleted: " .. n); refresh() end,
@@ -4521,8 +4500,7 @@ end
 local function pngstrip(data, tol, tol2)
 	if type(data) ~= "string" or data:sub(1, 8) ~= "\137PNG\13\10\26\10" then return nil end
 	local floor = math.floor
-	local sbyte, schar, ssub, srep = string.byte, string.char, string.sub, string.rep
-	local unpack = table.unpack or unpack
+	local sbyte, schar, ssub = string.byte, string.char, string.sub
 	local tconcat = table.concat
 local function slowXor(a, b)
 		local r, bit = 0, 1
@@ -4711,18 +4689,6 @@ local function slowXor(a, b)
 		end
 		return out, outn
 	end
-	local function bytesToString(t, n)
-		local parts, p = {}, 0
-		local i = 1
-		while i <= n do
-			local j = i + 2047
-			if j > n then j = n end
-			p = p + 1
-			parts[p] = string.char(unpack(t, i, j))
-			i = j + 1
-		end
-		return table.concat(parts)
-	end
 	local function u32(v)
 		return string.char(floor(v / 16777216) % 256, floor(v / 65536) % 256, floor(v / 256) % 256, v % 256)
 	end
@@ -4900,7 +4866,7 @@ local function resolveasset(src, wantnobg)
 			if ok and a then return a end
 		end
 	end
-	local data, fromlocal = localbytes(src)
+	local data = localbytes(src)
 	if not data then
 		local direct = src
 		local id = src:match("imgur%.com/a/([%w%-_]+)") or src:match("^imgur:([%w%-_]+)")
@@ -5067,7 +5033,7 @@ do
 	local function read()
 		if store then return store end
 		store = {}
-		pcall(function() if isfile(PATH) then local got = HttpService:JSONDecode(readfile(PATH)) if type(got) == "table" then store = got end end end)
+		pcall(function() if isfile(PATH) then local got = HttpService:JSONDecode(readfile(PATH)); if type(got) == "table" then store = got end end end)
 		return store
 	end
 	local function save()
@@ -5078,7 +5044,7 @@ do
 	end
 	local function keyof(item)
 		local names, tab = {}, item.entry.tab
-		while tab do table.insert(names, 1, tab.name) tab = tab.parent end
+		while tab do table.insert(names, 1, tab.name); tab = tab.parent end
 		return table.concat(names, "/") .. "/" .. (item.entry.pg.titles[item.entry.card] or "") .. "/" .. tostring(item.cfg.name)
 	end
 	function YHX.starred(kind, cfg, el, entry)
@@ -5186,8 +5152,8 @@ do
 			local star = mk("ImageButton", { Name = "Star", AnchorPoint = Vector2.new(x and 0 or 1, 0.5), Position = x and UDim2.new(0, x, 0, item.kind == "slider" and 9 or 13) or UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(13, 13),
 				BackgroundTransparency = 1, Image = icon("star"), ImageColor3 = THEME.dim, ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 11, AutoButtonColor = false, Selectable = false }, row)
 			item.star = star
-			row.MouseEnter:Connect(function() item.hover = true paint(item) end)
-			row.MouseLeave:Connect(function() item.hover = false paint(item) end)
+			row.MouseEnter:Connect(function() item.hover = true; paint(item) end)
+			row.MouseLeave:Connect(function() item.hover = false; paint(item) end)
 			star.MouseButton1Click:Connect(function() fav.set(item, table.find(kept, item.key) == nil) end)
 			reapply[#reapply + 1] = function() if star.Parent then paint(item) end end
 			paint(item)
@@ -5198,9 +5164,10 @@ do
 		what = pick:combo({ name = cfg.functionname or "Function", list = {} })
 		local function chosen()
 			for _, item in pairs(bykey) do if item.page == where:get() and item.cfg.name == what:get() then return item end end
+			return nil
 		end
-		pick:button({ name = cfg.add or "Add", icon = "star", callback = function() local item = chosen() if item then fav.set(item, true) end end })
-		pick:button({ name = cfg.remove or "Remove", icon = "x", callback = function() local item = chosen() if item then fav.set(item, false) end end })
+		pick:button({ name = cfg.add or "Add", icon = "star", callback = function() local item = chosen(); if item then fav.set(item, true) end end })
+		pick:button({ name = cfg.remove or "Remove", icon = "x", callback = function() local item = chosen(); if item then fav.set(item, false) end end })
 		win._fav, fav.tab = fav, tab
 		for _, item in ipairs(all) do if item.entry.pg.win == win then fav.add(item) end end
 		return fav
@@ -5226,7 +5193,7 @@ function lib:window(cfg)
 	local radius = tonumber(cfg.radius) or 9
 	local logo = cfg.logo or self.logo or ""
 	if cfg.title and not cfg.apart then self:retitle(cfg.title) end
-	local win = { open = true, apart = cfg.apart == true, tabn = 0, size = size, side = side, tabsList = {}, _pages = {}, _searchquery = "", _searchsync = false }
+	local win: any = { open = true, apart = cfg.apart == true, tabn = 0, size = size, side = side, tabsList = {}, _pages = {}, _searchquery = "", _searchsync = false }
 	local shell = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Name = randname(), Active = true, ZIndex = 1400, Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, Size = size, Visible = false }, gui)
 	local uiscale = mk("UIScale", { Scale = 0.96 * self.scale * pf }, shell)
 	win.shell = shell
@@ -5254,7 +5221,7 @@ function lib:window(cfg)
 	win.root = root
 	local frame = mk("Frame", { BackgroundTransparency = 1, ZIndex = 20, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, root)
 	corner(frame, radius); stroke(frame, "line", 0.6)
-	local base = mk("Frame", { ZIndex = 0, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	mk("Frame", { ZIndex = 0, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
 	local body = mk("Frame", { Position = UDim2.fromOffset(side, 0), ClipsDescendants = true, ZIndex = 1, BorderSizePixel = 0, Size = UDim2.new(1, -side, 1, 0), bind = { BackgroundColor3 = "bg" } }, root)
 	corner(body, radius)
 	mk("Frame", { ZIndex = 1, BorderSizePixel = 0, Size = UDim2.new(0, radius, 1, 0), bind = { BackgroundColor3 = "bg" } }, body)
@@ -5328,7 +5295,7 @@ function lib:window(cfg)
 			if not moved and (math.abs(dx) + math.abs(dy)) > 3 then moved = true end
 			if not moved then return end
 			local m = smoothers[shell]
-			if not m then m = { cx = ox, cy = oy } smoothers[shell] = m end
+			if not m then m = { cx = ox, cy = oy }; smoothers[shell] = m end
 			m.sx, m.sy = sx, sy
 			m.gx, m.gy = ox + dx, oy + dy
 			m.active = true
@@ -5714,7 +5681,7 @@ do
 	end)
 	function lib:mobtn(cfg)
 		mseq = mseq + 1
-		local el = { flag = cfg.flag, fn = cfg.fn, get = cfg.get, on = false, name = tostring(cfg.tip or mseq) }
+		local el: any = { flag = cfg.flag, fn = cfg.fn, get = cfg.get, on = false, name = tostring(cfg.tip or mseq) }
 		local vs, step, rows, cols = mgrid()
 		local x, y
 		for s = 0, rows * cols - 1 do
@@ -5818,7 +5785,7 @@ do
 	end
 	function lib:remobtn(el)
 		for i, e in ipairs(mlist) do
-			if e == el then table.remove(mlist, i) break end
+			if e == el then table.remove(mlist, i); break end
 		end
 		mcancel(el)
 		if el and el.btn then pcall(function() el.btn:Destroy() end) end
@@ -5937,6 +5904,7 @@ function lib:unload()
 	for i = #nqueue, 1, -1 do nqueue[i] = nil end
 	self._startupcontrols = {}
 	dragfn, dragend, listener = nil, nil, nil
+	return nil
 end
 return lib
 end)
@@ -6105,16 +6073,16 @@ local ok2, err = xpcall(function()
 		local place = tonumber(raw:match("placeId=(%d+)")) or game.PlaceId
 		local conn
 		conn = TeleportService.TeleportInitFailed:Connect(function(_, result, msg)
-			if conn then conn:Disconnect() conn = nil end
+			if conn then conn:Disconnect(); conn = nil end
 			notify("Teleport failed", tostring(msg ~= "" and msg or result), "x", 8)
 		end)
 		task.delay(20, function()
-			if conn then conn:Disconnect() conn = nil end
+			if conn then conn:Disconnect(); conn = nil end
 		end)
 		notify("Server", "joining " .. id, "activity", 6)
 		local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(place, id, LP) end)
 		if not ok then
-			if conn then conn:Disconnect() conn = nil end
+			if conn then conn:Disconnect(); conn = nil end
 			notify("Teleport failed", tostring(err), "x", 8)
 		end
 	end
@@ -6139,6 +6107,7 @@ local ok2, err = xpcall(function()
 			local ok, err = lib:setautostart(on)
 			if not ok then notify("Autostart", err, "x", 8); return false end
 			notify("Autostart", on and "Runs after rejoining, latest source from GitHub. Unload disables it." or "disabled", "power", 6)
+			return nil
 		end,
 	})
 	lib._startupcontrols = lib._startupcontrols or {}
